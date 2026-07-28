@@ -1,0 +1,416 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>monitorNodeView_Iperf_Node</class>
+ <widget class="QDialog" name="monitorNodeView_Iperf_Node">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1042</width>
+    <height>609</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Dialog</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">QWidget#widget_Title
+{
+	border-image: url(:/borde/image/touBu.png);
+}
+QDialog
+{
+	border-image: url(:/borde/image/di.png);
+}
+
+QGroupBox
+{
+	border-image: url(:/borde/image/kuang3.png);
+}
+
+QWidget
+{
+	font: 75 16pt &quot;微软雅黑&quot;;
+}
+
+QLabel#label
+{
+	font: 75 20pt &quot;微软雅黑&quot;;
+	color: rgb(255, 255, 255);
+	border-image: url(:/borde/image/erJiBiaoTi.png);
+}
+QLabel#label_key,#label_key_1,#label_key_2,#label_key_3,#label_key_4,#label_key_5,#label_key_6
+{
+	font: 75 16pt &quot;微软雅黑&quot;;
+	color: rgb(220, 220, 255);
+}
+QLabel#label_name,#label_llh,#label_hxzt,#label_time
+{
+	font: 75 16pt &quot;微软雅黑&quot;;
+	color: rgb(255, 255, 255);
+}
+QLabel#label_dev,#label_flow
+{
+	font: 75 16pt &quot;微软雅黑&quot;;
+}
+
+QHeaderView
+{
+	color: rgb(158, 171, 192);
+	background-color: transparent;
+}
+QTreeWidget
+{
+	color: rgb(255, 255, 255);
+	background: transparent;
+	gridline-color: rgb(1, 104, 159);
+	font: 75 16pt &quot;微软雅黑&quot;;
+}
+QTreeWidget::item:hover
+{
+	border-image: url(:/borde/image/kuang4.png);
+}
+QTreeWidget::item
+{
+	border-image: url(:/borde/image/kuang3.png);
+}
+QTreeWidget QHeaderView::section
+{
+	font: 75 16pt &quot;微软雅黑&quot;;
+	height:30px;
+}
+QHeaderView::section
+{
+	border-image: url(:/borde/image/kuang2.png);
+}
+
+QPushButton#pushButton_find:!checked
+{
+	border-image: url(:/borde/image/weiDianJiAnNiu.png);
+	color: rgb(7, 251, 255);
+}
+QPushButton#pushButton_find:checked
+{
+	border-image: url(:/borde/image/dianJiAnNiu.png);
+	color: rgb(7, 251, 255);
+}
+QPushButton#pushButton_All:!checked
+{
+	border-image: url(:/borde/image/weiDianJiAnNiu.png);
+	color: rgb(7, 251, 255);
+}
+QPushButton#pushButton_All:checked
+{
+	border-image: url(:/borde/image/dianJiAnNiu.png);
+	color: rgb(7, 251, 255);
+}
+
+QPushButton#pushButton_exit
+{
+	border-image: url(:/borde/image/fanHui.png);
+}</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout_3">
+   <item>
+    <widget class="QWidget" name="widget_Title" native="true">
+     <layout class="QHBoxLayout" name="horizontalLayout">
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <item>
+       <widget class="QWidget" name="widget_Logo" native="true">
+        <property name="minimumSize">
+         <size>
+          <width>360</width>
+          <height>60</height>
+         </size>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <spacer name="horizontalSpacer">
+        <property name="orientation">
+         <enum>Qt::Horizontal</enum>
+        </property>
+        <property name="sizeHint" stdset="0">
+         <size>
+          <width>662</width>
+          <height>20</height>
+         </size>
+        </property>
+       </spacer>
+      </item>
+      <item>
+       <widget class="QPushButton" name="pushButton_exit">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+          <horstretch>0</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+        <property name="minimumSize">
+         <size>
+          <width>80</width>
+          <height>40</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>80</width>
+          <height>40</height>
+         </size>
+        </property>
+        <property name="focusPolicy">
+         <enum>Qt::NoFocus</enum>
+        </property>
+        <property name="text">
+         <string/>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <layout class="QVBoxLayout" name="verticalLayout">
+     <property name="leftMargin">
+      <number>50</number>
+     </property>
+     <property name="topMargin">
+      <number>50</number>
+     </property>
+     <property name="rightMargin">
+      <number>50</number>
+     </property>
+     <property name="bottomMargin">
+      <number>50</number>
+     </property>
+     <item>
+      <widget class="QGroupBox" name="groupBox">
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+         <horstretch>0</horstretch>
+         <verstretch>0</verstretch>
+        </sizepolicy>
+       </property>
+       <property name="title">
+        <string/>
+       </property>
+       <layout class="QVBoxLayout" name="verticalLayout_2">
+        <property name="leftMargin">
+         <number>15</number>
+        </property>
+        <property name="topMargin">
+         <number>15</number>
+        </property>
+        <property name="rightMargin">
+         <number>15</number>
+        </property>
+        <property name="bottomMargin">
+         <number>15</number>
+        </property>
+        <item>
+         <layout class="QHBoxLayout" name="horizontalLayout_3">
+          <item>
+           <widget class="QLabel" name="label">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Maximum" vsizetype="Maximum">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <property name="maximumSize">
+             <size>
+              <width>400</width>
+              <height>80</height>
+             </size>
+            </property>
+            <property name="text">
+             <string>节  点  名  称</string>
+            </property>
+            <property name="alignment">
+             <set>Qt::AlignCenter</set>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="horizontalLayout_2">
+          <item>
+           <widget class="QLineEdit" name="lineEdit">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="pushButton_find">
+            <property name="minimumSize">
+             <size>
+              <width>100</width>
+              <height>40</height>
+             </size>
+            </property>
+            <property name="text">
+             <string>搜索</string>
+            </property>
+            <property name="icon">
+             <iconset>
+              <normaloff>:/borde/image/搜索.png</normaloff>:/borde/image/搜索.png</iconset>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <spacer name="horizontalSpacer_8">
+            <property name="orientation">
+             <enum>Qt::Horizontal</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>40</width>
+              <height>20</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <widget class="QTreeWidget" name="treeWidget">
+          <property name="selectionMode">
+           <enum>QAbstractItemView::NoSelection</enum>
+          </property>
+          <attribute name="headerCascadingSectionResizes">
+           <bool>true</bool>
+          </attribute>
+          <attribute name="headerDefaultSectionSize">
+           <number>180</number>
+          </attribute>
+          <column>
+           <property name="text">
+            <string>节点</string>
+           </property>
+           <property name="textAlignment">
+            <set>AlignCenter</set>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>测量状态</string>
+           </property>
+           <property name="textAlignment">
+            <set>AlignCenter</set>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>网络带宽(Mbps)</string>
+           </property>
+           <property name="textAlignment">
+            <set>AlignCenter</set>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>网络抖动(ms)</string>
+           </property>
+           <property name="textAlignment">
+            <set>AlignCenter</set>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>丢包率(%)</string>
+           </property>
+           <property name="textAlignment">
+            <set>AlignCenter</set>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>带宽限制(M/s)</string>
+           </property>
+           <property name="textAlignment">
+            <set>AlignCenter</set>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>操作</string>
+           </property>
+           <property name="textAlignment">
+            <set>AlignCenter</set>
+           </property>
+          </column>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="horizontalLayout_4">
+     <item>
+      <spacer name="horizontalSpacer_2">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>40</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QPushButton" name="pushButton_All">
+       <property name="minimumSize">
+        <size>
+         <width>120</width>
+         <height>40</height>
+        </size>
+       </property>
+       <property name="text">
+        <string>全部测量</string>
+       </property>
+       <property name="icon">
+        <iconset>
+         <normaloff>:/image/image/ceLiang.png</normaloff>:/image/image/ceLiang.png</iconset>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="horizontalSpacer_3">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>40</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+    </layout>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

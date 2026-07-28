@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>监控代理软件 mAgent_drone 软件设计文档</title>
+  <style>
+    body{margin:0;background:#f6f8fb;color:#17202a;font:15px/1.7 "Microsoft YaHei","Segoe UI",Arial,sans-serif}
+    .layout{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:100vh}
+    nav{position:sticky;top:0;height:100vh;overflow:auto;background:#10202b;color:#dceaf2;padding:22px 18px}
+    nav h1{font-size:18px;line-height:1.35;margin:0 0 16px}nav a{display:block;color:#dceaf2;text-decoration:none;padding:6px 8px;border-radius:4px}
+    nav a:hover{background:#1f3a49}.group{margin:16px 0 6px;color:#8fb7c8;font-weight:700}
+    main{max-width:1120px;padding:34px 46px 80px}section{background:#fff;border:1px solid #d9e1ea;border-radius:8px;margin:0 0 34px;padding:24px 26px}
+    h2{border-bottom:1px solid #d9e1ea;color:#176b87;font-size:22px;margin:0 0 14px;padding-bottom:8px}h3{font-size:17px;margin:22px 0 8px}
+    table{border-collapse:collapse;margin:12px 0;width:100%}th,td{border:1px solid #d9e1ea;padding:8px 10px;vertical-align:top}th{background:#e8f1f5;text-align:left}
+    code,pre{background:#eef3f7;border-radius:4px}code{padding:1px 4px}pre{overflow:auto;padding:12px}.meta{color:#5f6b7a;margin-bottom:24px}
+  </style>
+</head>
+<body>
+<div class="layout">
+  <nav>
+    <h1>监控代理软件<br>mAgent_drone</h1>
+    <div class="group">文档导航</div>
+    <a href="test_udp_send_32_design.html">模拟激励软件</a>
+    <a href="mAgent_drone_design.html">监控代理软件</a>
+    <a href="FlightNodeMonitor_design.html">网络监控软件</a>
+    <div class="group">本文目录</div>
+    <a href="#overview">1. 概述</a>
+    <a href="#architecture">2. 总体架构</a>
+    <a href="#config">3. 配置设计</a>
+    <a href="#modules">4. 模块设计</a>
+    <a href="#protocol">5. 协议与数据流</a>
+    <a href="#errors">6. 异常与性能</a>
+    <a href="#build">7. 构建运行</a>
+    <a href="#maintenance">8. 维护要点</a>
+  </nav>
+  <main>
+    <h1>监控代理软件 mAgent_drone 软件设计文档</h1>
+    <p class="meta">生成日期：2026-06-15。本文描述代理软件在设备侧、模拟激励源和网管软件之间的转发职责。</p>
+    <section id="overview">
+      <h2>1. 概述</h2>
+      <p><code>mAgent_drone</code> 是无界面的 Qt Console 程序。它接收设备或模拟激励源的 UDP 报文，维护节点状态缓存，并按配置周期向网络监控软件上报拓扑、位置、告警、iperf 结果和流表。</p>
+      <p>当前流表链路中，代理每 1 秒向配置的 HTTP URL 发起 GET，请求二进制流表结构体，校验成功后封装为 7 号 UDP 消息转发给网管软件。</p>
+    </section>
+    <section id="architecture">
+      <h2>2. 总体架构</h2>
+      <table>
+        <tr><th>层次</th><th>组件</th><th>职责</th></tr>
+        <tr><td>启动层</td><td><code>main.cpp</code></td><td>加载配置，填充兼容旧协议的全局结构，启动代理对象。</td></tr>
+        <tr><td>配置层</td><td><code>AppConfig</code></td><td>集中管理节点身份、端口、路径、周期、流表 URL 和电台映射。</td></tr>
+        <tr><td>代理运行层</td><td><code>MonitorAgent</code></td><td>绑定 UDP 端口、处理定时上报、HTTP 拉取和转发。</td></tr>
+        <tr><td>状态管理层</td><td><code>ManageClass</code></td><td>缓存拓扑、位置、告警和初始化事件。</td></tr>
+        <tr><td>协议结构层</td><td><code>infomanage.h</code></td><td>定义 <code>head_all</code>、拓扑、位置、告警、iperf 等结构体。</td></tr>
+        <tr><td>流表适配层</td><td><code>flowtableclient.*</code></td><td>校验 HTTP body 并生成可转发的流表负载。</td></tr>
+      </table>
+    </section>
+    <section id="config">
+      <h2>3. 配置设计</h2>
+      <p>默认配置路径为 <code>../mAgent_drone/attrs_all1.txt</code>，也可以通过命令行第一个参数指定。配置使用 <code>key=value</code> 文本格式，空行和 <code>#</code> 注释行会被忽略。</p>
+      <table>
+        <tr><th>配置组</th><th>关键字段</th><th>说明</th></tr>
+        <tr><td>节点身份</td><td><code>node_id</code>、<code>version</code>、<code>mode</code></td><td>决定代理上报的节点身份，节点 1-32 视为骨干节点，其它为区域增强节点。</td></tr>
+        <tr><td>地址</td><td><code>local_ip</code>、<code>ground_ip</code>、<code>tinc_ip</code></td><td>保存本地、网管和隧道相关地址。</td></tr>
+        <tr><td>端口</td><td><code>topology_receive_port</code>、<code>ground_send_port</code>、<code>ground_receive_port</code></td><td>集中配置 UDP 接收和发送端口。</td></tr>
+        <tr><td>流表</td><td><code>flow_table_url</code>、<code>flow_table_poll_interval_ms</code>、<code>flow_table_ground_ip</code>、<code>flow_table_ground_port</code></td><td>控制 HTTP GET 地址、周期和流表单独转发目标。</td></tr>
+      </table>
+    </section>
+    <section id="modules">
+      <h2>4. 模块设计</h2>
+      <h3>4.1 main.cpp</h3>
+      <p>创建 <code>QCoreApplication</code>，加载配置，调用 <code>populateLegacyNodeInfo()</code> 将集中配置同步到历史全局结构 <code>IP_info</code>，最后启动 <code>MonitorAgent</code>。</p>
+      <h3>4.2 MonitorAgent</h3>
+      <p>负责绑定三个 UDP socket：拓扑/位置端口、地面指令端口、电台控制端口。它还维护周期上报定时器和流表拉取定时器。</p>
+      <h3>4.3 FlowTableClient</h3>
+      <p><code>buildFlowTablePayloadFromHttpBody()</code> 对 HTTP body 执行结构体级校验。校验通过则直接返回 body，失败则返回空数组。</p>
+      <h3>4.4 ManageClass</h3>
+      <p>保存最新拓扑、位置和事件数据。<code>sendPeriodicReport()</code> 周期读取其缓存并封装上报。</p>
+    </section>
+    <section id="protocol">
+      <h2>5. 协议与数据流</h2>
+      <h3>5.1 设备侧输入</h3>
+      <table>
+        <tr><th>帧头</th><th>含义</th><th>处理</th></tr>
+        <tr><td><code>AT 0x03</code></td><td>拓扑帧</td><td>写入 <code>ManageClass</code> 并分析链路告警。</td></tr>
+        <tr><td><code>AC 0x04</code></td><td>位置帧</td><td>解析 <code>location</code> 并更新位置缓存。</td></tr>
+        <tr><td><code>AT 0x10</code></td><td>电台控制帧</td><td>读取第 4 字节，HTTP POST 下发 <code>rfDisable</code>。</td></tr>
+      </table>
+      <h3>5.2 网管侧输出</h3>
+      <pre><code>struct head_all {
+    int number;
+    int length;
+};</code></pre>
+      <table>
+        <tr><th>number</th><th>负载</th><th>说明</th></tr>
+        <tr><td>1</td><td><code>GUGAN_UP_FRAME</code> 或 <code>QYZQ_UP_FRAME</code></td><td>拓扑。</td></tr>
+        <tr><td>2</td><td><code>location</code></td><td>位置。</td></tr>
+        <tr><td>3</td><td><code>Some_event</code></td><td>告警或初始化事件。</td></tr>
+        <tr><td>4</td><td><code>iperf_result</code></td><td>iperf 测试结果。</td></tr>
+        <tr><td>7</td><td>流表二进制结构体</td><td>由 HTTP GET 获取后转发。</td></tr>
+      </table>
+      <h3>5.3 流表 HTTP GET</h3>
+      <ul>
+        <li>响应体前 3 字节必须为 <code>FLW</code>。</li>
+        <li>节点号必须非 0。</li>
+        <li>总长度必须等于 <code>5 + N * 9</code> 字节。</li>
+        <li>每条流的 <code>sizeBytes</code> 必须非负。</li>
+      </ul>
+    </section>
+    <section id="errors">
+      <h2>6. 异常与性能</h2>
+      <table>
+        <tr><th>场景</th><th>处理方式</th></tr>
+        <tr><td>关键 UDP 端口绑定失败</td><td><code>start()</code> 返回 false，程序以错误码退出。</td></tr>
+        <tr><td>流表请求未完成</td><td>通过 <code>flowTableRequestPending_</code> 跳过下一次请求，避免堆积。</td></tr>
+        <tr><td>HTTP 请求失败</td><td>打印 warning，不发送 7 号 UDP。</td></tr>
+        <tr><td>位置报文缺省经纬度</td><td>从 <code>default_locations</code> 补齐。</td></tr>
+      </table>
+    </section>
+    <section id="build">
+      <h2>7. 构建运行</h2>
+      <pre><code>cd mAgent_drone
+qmake monitorAgent.pro
+mingw32-make
+.\release\monitorAgent.exe attrs_all1.txt</code></pre>
+      <p>工程使用 Qt Core、Network、SQL，不依赖 GUI。MinGW 编译时已在 <code>.pro</code> 中配置 UTF-8 编码参数。</p>
+    </section>
+    <section id="maintenance">
+      <h2>8. 维护要点</h2>
+      <ul>
+        <li>修改 <code>head_all</code>、流表结构体或消息号时，同步更新网管解析和本文档。</li>
+        <li>新增配置项时，在 <code>AppConfig</code>、<code>applyConfigValue()</code> 和本文档中同时更新。</li>
+        <li>新增 HTTP 拉取任务时，应使用 pending 标志避免请求堆积。</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

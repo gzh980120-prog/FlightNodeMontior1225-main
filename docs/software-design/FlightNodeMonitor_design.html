@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>网络监控软件 FlightNodeMonitor 软件设计文档</title>
+  <style>
+    body{margin:0;background:#f6f8fb;color:#17202a;font:15px/1.7 "Microsoft YaHei","Segoe UI",Arial,sans-serif}
+    .layout{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:100vh}
+    nav{position:sticky;top:0;height:100vh;overflow:auto;background:#10202b;color:#dceaf2;padding:22px 18px}
+    nav h1{font-size:18px;line-height:1.35;margin:0 0 16px}nav a{display:block;color:#dceaf2;text-decoration:none;padding:6px 8px;border-radius:4px}
+    nav a:hover{background:#1f3a49}.group{margin:16px 0 6px;color:#8fb7c8;font-weight:700}
+    main{max-width:1120px;padding:34px 46px 80px}section{background:#fff;border:1px solid #d9e1ea;border-radius:8px;margin:0 0 34px;padding:24px 26px}
+    h2{border-bottom:1px solid #d9e1ea;color:#176b87;font-size:22px;margin:0 0 14px;padding-bottom:8px}h3{font-size:17px;margin:22px 0 8px}
+    table{border-collapse:collapse;margin:12px 0;width:100%}th,td{border:1px solid #d9e1ea;padding:8px 10px;vertical-align:top}th{background:#e8f1f5;text-align:left}
+    code,pre{background:#eef3f7;border-radius:4px}code{padding:1px 4px}pre{overflow:auto;padding:12px}.meta{color:#5f6b7a;margin-bottom:24px}
+  </style>
+</head>
+<body>
+<div class="layout">
+  <nav>
+    <h1>网络监控软件<br>FlightNodeMonitor</h1>
+    <div class="group">文档导航</div>
+    <a href="test_udp_send_32_design.html">模拟激励软件</a>
+    <a href="mAgent_drone_design.html">监控代理软件</a>
+    <a href="FlightNodeMonitor_design.html">网络监控软件</a>
+    <div class="group">本文目录</div>
+    <a href="#overview">1. 概述</a>
+    <a href="#architecture">2. 总体架构</a>
+    <a href="#config">3. 配置设计</a>
+    <a href="#protocol">4. 协议解析</a>
+    <a href="#data">5. 数据模型</a>
+    <a href="#ui">6. 界面设计</a>
+    <a href="#loss">7. 损失矩阵</a>
+    <a href="#build">8. 构建运行</a>
+    <a href="#maintenance">9. 维护要点</a>
+  </nav>
+  <main>
+    <h1>网络监控软件 FlightNodeMonitor 软件设计文档</h1>
+    <p class="meta">生成日期：2026-06-15。本文描述主网管软件的配置、协议解析、数据模型、拓扑展示和新增功能。</p>
+    <section id="overview">
+      <h2>1. 概述</h2>
+      <p><code>FlightNodeMonitor</code> 是基于 Qt 5/C++ 的网络监控软件，用于展示飞行/空基网络节点状态、拓扑链路、路由、流量、告警、流表和全网带宽利用率。它作为网管端接收代理软件转发的 UDP 报文，同时主动通过 HTTP GET 拉取节点间损失矩阵。</p>
+    </section>
+    <section id="architecture">
+      <h2>2. 总体架构</h2>
+      <table>
+        <tr><th>层次</th><th>组件</th><th>职责</th></tr>
+        <tr><td>启动层</td><td><code>main.cpp</code></td><td>创建 Qt 应用，加载配置，初始化管理单例和主窗口。</td></tr>
+        <tr><td>配置层</td><td><code>ExeConfigManagement</code></td><td>读取端口、背景、地图和损失矩阵配置。</td></tr>
+        <tr><td>网络接收层</td><td><code>CUdpServerWithQt</code></td><td>监听 UDP 端口，将 datagram 交给管理层。</td></tr>
+        <tr><td>协议解析层</td><td><code>CNodeInfoUpdateThread</code></td><td>按 UDP 类型分发拓扑、位置、告警、iperf、时延和流表。</td></tr>
+        <tr><td>状态管理层</td><td><code>FlightNodeMonitorManagement</code></td><td>维护节点、链路、流表、损失矩阵和全网统计。</td></tr>
+        <tr><td>绘制层</td><td><code>CGraphicsViewForAllNode</code>、<code>FlightNodeIconItem</code>、<code>FlightNodeLinkItem</code></td><td>绘制节点、链路、菜单和右键功能入口。</td></tr>
+        <tr><td>弹窗层</td><td><code>NodeFlowTableDialog</code>、<code>NetworkBandwidthUsageDialog</code></td><td>展示节点流表和全网带宽利用率曲线。</td></tr>
+      </table>
+    </section>
+    <section id="config">
+      <h2>3. 配置设计</h2>
+      <p>主配置文件为 <code>cfg/FlightNodemonitorCfg.cfg</code>，格式为 JSON。</p>
+      <table>
+        <tr><th>字段</th><th>说明</th></tr>
+        <tr><td><code>ListenPort</code></td><td>网管 UDP 监听端口，当前为 8082。</td></tr>
+        <tr><td><code>SendUdpPort</code></td><td>网管向外发送 UDP 的端口。</td></tr>
+        <tr><td><code>BackgroundMode</code></td><td>背景模式，支持 Image/Map，解析时大小写不敏感。</td></tr>
+        <tr><td><code>ImageBackground</code></td><td>图片背景资源路径。</td></tr>
+        <tr><td><code>MapBackground</code></td><td>百度地图 HTML、中心点、像素锚点和比例配置。</td></tr>
+        <tr><td><code>LossMatrix</code></td><td>损失矩阵 HTTP IP、端口、路径和轮询周期。</td></tr>
+      </table>
+    </section>
+    <section id="protocol">
+      <h2>4. 协议解析</h2>
+      <h3>4.1 UDP 外层头</h3>
+      <pre><code>struct UDPDATA_HEAD {
+    int m_nUdpDataType;
+    int m_nUdpDataSize;
+};</code></pre>
+      <table>
+        <tr><th>类型</th><th>处理函数</th><th>说明</th></tr>
+        <tr><td>1</td><td><code>_updateFlightNode_Topo()</code></td><td>拓扑和链路状态。</td></tr>
+        <tr><td>2</td><td><code>_updateFlightNode_UDPCoord()</code></td><td>节点坐标。</td></tr>
+        <tr><td>3</td><td><code>onNodeWarningEx()</code></td><td>告警。</td></tr>
+        <tr><td>4</td><td><code>IperfEnd()</code></td><td>iperf 结果。</td></tr>
+        <tr><td>6</td><td><code>DelayEnd()</code></td><td>时延反馈。</td></tr>
+        <tr><td>7</td><td><code>parseMonitorNodeFlowTablePayload()</code></td><td>节点流表。</td></tr>
+      </table>
+      <h3>4.2 流表负载</h3>
+      <p>流表负载以 <code>FLW</code> 为 3 字节头，随后是节点号、流数量和 N 条记录。记录字段包括标识号、下一跳 ID、下一跳信道、大小和是否本节点产生。信道约定：1 微波，2 激光，3 电台。</p>
+      <h3>4.3 拓扑解析</h3>
+      <p>骨干节点根据 <code>GUGAN_UP_FRAME</code> 的 <code>topo[32][32]</code>、<code>work_mode[32]</code>、流量数组和路由表更新节点与链路。区域增强节点根据 <code>QYZQ_UP_FRAME</code> 的三元组拓扑字段更新增强链路。</p>
+    </section>
+    <section id="data">
+      <h2>5. 数据模型</h2>
+      <table>
+        <tr><th>模型</th><th>位置</th><th>说明</th></tr>
+        <tr><td><code>MonitorNodeInfo</code></td><td><code>MonitorNodeInfo.h/.cpp</code></td><td>节点状态、设备状态、邻居、路由和坐标。</td></tr>
+        <tr><td><code>MonitorNodeLink</code></td><td><code>MonitorNodeInfo.h</code></td><td>链路两端节点号。</td></tr>
+        <tr><td><code>MonitorNodeLinkStatus</code></td><td><code>MonitorNodeInfo.h</code></td><td>激光、微波、电台速率、健康状态和流量。</td></tr>
+        <tr><td><code>MonitorNodeFlowEntry</code></td><td><code>MonitorNodeInfo.h</code></td><td>单条流表记录。</td></tr>
+        <tr><td><code>NetworkBandwidthUsageInfo</code></td><td><code>FlightNodeMonitorManagement.h</code></td><td>全网利用率、总流量、总带宽和链路数。</td></tr>
+      </table>
+      <p>共享状态通过 <code>QReadWriteLock</code> 保护，写锁释放后再发信号，降低 UI 刷新和数据更新之间的死锁风险。</p>
+    </section>
+    <section id="ui">
+      <h2>6. 界面设计</h2>
+      <h3>6.1 主拓扑视图</h3>
+      <p><code>CGraphicsViewForAllNode</code> 使用 <code>QGraphicsScene</code> 展示节点和链路。图片背景模式直接绘制背景图；地图模式在 MSVC + WebEngine 下可叠加百度地图与透明拓扑层。</p>
+      <p>顶部菜单左上角的“空基网络监控管理”Logo 仅在图片背景模式显示。百度地图模式会清空 Logo 背景图，但保留 <code>widget_Logo</code> 原有尺寸和布局占位，因此顶部其它控件的位置不会发生移动。</p>
+      <p>节点图标下方的节点 ID 和链路图例说明文字会根据背景模式切换颜色：百度地图模式使用深灰黑色 <code>#263238</code>，图片背景模式保持淡灰色 <code>#C8C8C8</code>，以兼顾浅色地图和深色背景的可读性。</p>
+      <h3>6.2 右键菜单</h3>
+      <p>空白处右键提供“显示全网带宽利用率”。节点右键提供“查看流表”。两个菜单使用局部暗色样式，与主界面色调一致。</p>
+      <h3>6.3 节点流表窗口</h3>
+      <p><code>NodeFlowTableDialog</code> 默认显示 6 行，不足 6 条时保留空行，超过 6 条时滚动显示。窗口支持最小化、最大化和关闭，放大时表格、行高、列宽和字体同步缩放。</p>
+      <h3>6.4 全网带宽利用率窗口</h3>
+      <p><code>NetworkBandwidthUsageDialog</code> 使用 QCustomPlot 绘制最近 30 秒利用率曲线，刷新周期为 2 秒。全网带宽利用率定义为：全网各条链路当前工作信道的总流量 / 当前工作信道的总带宽。</p>
+    </section>
+    <section id="loss">
+      <h2>7. 损失矩阵</h2>
+      <p><code>LossMatrixClient</code> 根据配置周期访问：</p>
+      <pre><code>GET http://&lt;LossMatrix.Ip&gt;:&lt;LossMatrix.Port&gt;&lt;LossMatrix.Path&gt;</code></pre>
+      <p>响应体是二进制结构体：</p>
+      <pre><code>int loss[40][40]; // 6400 字节</code></pre>
+      <p>节点号 1-40 映射到数组下标 0-39。链路绘制时读取 <code>loss[node1 - 1][node2 - 1]</code>，在原带宽或流量文本后追加 <code>/损失值</code>。</p>
+    </section>
+    <section id="build">
+      <h2>8. 构建运行</h2>
+      <pre><code>qmake FlightNodeMonitor.pro
+mingw32-make
+.\release\FlightNodeMonitor.exe</code></pre>
+      <p>主工程使用 Qt Core、Gui、Widgets、Network、Concurrent、PrintSupport。MSVC 构建时启用 WebEngine 地图模块，MinGW 构建主要用于当前无 WebEngine 的桌面调试。</p>
+    </section>
+    <section id="maintenance">
+      <h2>9. 维护要点</h2>
+      <ul>
+        <li>修改 UDP 类型、结构体字段、流表协议或损失矩阵协议时，同时更新三个软件设计文档。</li>
+        <li>任何 UI 样式、布局或交互改动，需要先获得用户确认。</li>
+        <li>右键菜单和弹窗样式应保持与现有深色风格一致，避免局部白底或字号不一致。</li>
+        <li>新增网络请求应使用 pending 标志或超时策略，避免网络异常时请求堆积。</li>
+        <li>涉及共享数据缓存时继续使用 <code>QReadWriteLock</code>，并保持“释放锁后发信号”的模式。</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

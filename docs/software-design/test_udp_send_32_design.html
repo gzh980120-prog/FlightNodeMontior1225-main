@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>模拟激励软件 test_udp_send_32 软件设计文档</title>
+  <style>
+    body{margin:0;background:#f6f8fb;color:#17202a;font:15px/1.7 "Microsoft YaHei","Segoe UI",Arial,sans-serif}
+    .layout{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:100vh}
+    nav{position:sticky;top:0;height:100vh;overflow:auto;background:#10202b;color:#dceaf2;padding:22px 18px}
+    nav h1{font-size:18px;line-height:1.35;margin:0 0 16px} nav a{display:block;color:#dceaf2;text-decoration:none;padding:6px 8px;border-radius:4px}
+    nav a:hover{background:#1f3a49}.group{margin:16px 0 6px;color:#8fb7c8;font-weight:700}
+    main{max-width:1120px;padding:34px 46px 80px}section{background:#fff;border:1px solid #d9e1ea;border-radius:8px;margin:0 0 34px;padding:24px 26px}
+    h2{border-bottom:1px solid #d9e1ea;color:#176b87;font-size:22px;margin:0 0 14px;padding-bottom:8px}h3{font-size:17px;margin:22px 0 8px}
+    table{border-collapse:collapse;margin:12px 0;width:100%}th,td{border:1px solid #d9e1ea;padding:8px 10px;vertical-align:top}th{background:#e8f1f5;text-align:left}
+    code,pre{background:#eef3f7;border-radius:4px}code{padding:1px 4px}pre{overflow:auto;padding:12px}.meta{color:#5f6b7a;margin-bottom:24px}
+  </style>
+</head>
+<body>
+<div class="layout">
+  <nav>
+    <h1>模拟激励软件<br>test_udp_send_32</h1>
+    <div class="group">文档导航</div>
+    <a href="test_udp_send_32_design.html">模拟激励软件</a>
+    <a href="mAgent_drone_design.html">监控代理软件</a>
+    <a href="FlightNodeMonitor_design.html">网络监控软件</a>
+    <div class="group">本文目录</div>
+    <a href="#overview">1. 概述</a>
+    <a href="#architecture">2. 总体架构</a>
+    <a href="#modules">3. 模块设计</a>
+    <a href="#baidu-excitation">3.5 百度地图激励变体</a>
+    <a href="#protocol">4. 协议设计</a>
+    <a href="#runtime">5. 运行流程</a>
+    <a href="#errors">6. 异常与性能</a>
+    <a href="#build">7. 构建运行</a>
+    <a href="#maintenance">8. 维护要点</a>
+  </nav>
+  <main>
+    <h1>模拟激励软件 test_udp_send_32 软件设计文档</h1>
+    <p class="meta">生成日期：2026-06-15。本文描述闭环联调用模拟激励软件的职责、结构、协议和维护约束。</p>
+    <section id="overview">
+      <h2>1. 概述</h2>
+      <p><code>test_udp_send_32</code> 是网络监控系统的闭环模拟激励软件。它通过 Qt GUI 控制定时发送行为，周期性向网管软件发送拓扑与位置 UDP 报文，同时内置 HTTP Server，为监控代理软件提供节点流表二进制数据。</p>
+      <p>该软件用于没有真实激励源时复现典型节点、链路、路由、位置和流表数据，不承担真实设备控制功能。</p>
+      <p><code>UdpSend_drone</code> 是同类模拟激励中的百度地图联调控制台变体，直接向本机网管端口发送节点 27、31、32 的位置和骨干拓扑报文，不提供流表 HTTP 服务。</p>
+    </section>
+    <section id="architecture">
+      <h2>2. 总体架构</h2>
+      <table>
+        <tr><th>层次</th><th>组件</th><th>职责</th></tr>
+        <tr><td>界面层</td><td><code>MainWindow</code>、<code>mainwindow.ui</code></td><td>提供开始/停止按钮和状态显示。</td></tr>
+        <tr><td>定时调度</td><td><code>QTimer sendTimer</code></td><td>每 1 秒触发拓扑和位置报文发送。</td></tr>
+        <tr><td>UDP 输出</td><td><code>QUdpSocket udpSocket</code></td><td>向 <code>127.0.0.1:8082</code> 发送网管可解析的 UDP 报文。</td></tr>
+        <tr><td>HTTP 服务</td><td><code>QTcpServer flowTableServer</code></td><td>监听 <code>127.0.0.1:18080</code>，响应 <code>/flow-table</code>。</td></tr>
+        <tr><td>流表数据</td><td><code>flowtablehttpdata.*</code></td><td>构造固定示例的二进制流表报文。</td></tr>
+        <tr><td>百度地图激励</td><td><code>UdpSend_drone</code></td><td>每 2 秒发送节点 27、31、32 的位置、拓扑和动态工作信道流量。</td></tr>
+      </table>
+    </section>
+    <section id="modules">
+      <h2>3. 模块设计</h2>
+      <h3>3.1 MainWindow</h3>
+      <p><code>MainWindow</code> 是核心控制类。构造时创建 UDP socket、HTTP server 和 1 秒定时器。<code>on_toggleButton_clicked()</code> 启动或停止定时发送。</p>
+      <h3>3.2 拓扑激励</h3>
+      <p><code>sendTopoInfo()</code> 构造骨干节点 <code>GUGAN_UP_FRAME</code> 和区域增强节点 <code>QYZQ_UP_FRAME</code>。示例数据覆盖节点 1、7、8、9、34、35，并填充拓扑矩阵、路由表、工作信道和流量字段。</p>
+      <h3>3.3 位置激励</h3>
+      <p><code>sendLocationInfo()</code> 构造 <code>location</code> 结构体，周期发送节点 1、7、8、9、34、35 的经纬度和高度数据。</p>
+      <h3>3.4 流表 HTTP 服务</h3>
+      <p><code>GET /flow-table</code> 返回 200 和 <code>application/octet-stream</code>；其它路径返回 404 JSON 错误。</p>
+    </section>
+    <section id="baidu-excitation">
+      <h2>3.5 百度地图激励变体</h2>
+      <p><code>UdpSend_drone</code> 使用独立的 Qt Console 工程，向 <code>127.0.0.1:8082</code> 发送百度地图联调数据。拓扑包含 27–31、27–32、31–32 三条链路；27–31 和 31–32 的工作信道固定为激光，带宽均为 1000 Mbps，27–32 的工作信道固定为微波，带宽为 300 Mbps。</p>
+      <p><code>BandwidthSimulation</code> 每 2 秒在 45%～75% 内独立生成一次随机利用率，不参考上一周期数值，相邻数据允许任意跳变。三条链路使用同一利用率系数，因此网管按“各链路工作信道总流量 / 各链路工作信道总带宽”汇总后，得到相同范围的随机全网利用率。</p>
+      <pre><code>usage = 45% + random(0.0, 1.0) * 30%
+bytes = bandwidthMbps * usage * 1024 * 1024 * 5 / 8</code></pre>
+      <p>流量字段单位为 5 秒累计 Byte。每条链路的两端报文写入相同的 <code>work_mode</code> 和对应 <code>send_len_ll</code> 或 <code>send_len_mw</code>，避免后发送节点报文覆盖链路状态后造成统计不一致。模拟只改变报文中的工作信道流量，不改变拓扑、路由、节点位置或网管软件逻辑。</p>
+    </section>
+    <section id="protocol">
+      <h2>4. 协议设计</h2>
+      <h3>4.1 UDP 外层头</h3>
+      <pre><code>struct UDPDATA_HEAD {
+    int m_nUdpDataType;
+    int m_nUdpDataSize;
+};</code></pre>
+      <table>
+        <tr><th>类型</th><th>负载</th><th>用途</th></tr>
+        <tr><td>1</td><td><code>GUGAN_UP_FRAME</code> 或 <code>QYZQ_UP_FRAME</code></td><td>拓扑、链路、路由、流量。</td></tr>
+        <tr><td>2</td><td><code>location</code></td><td>节点位置。</td></tr>
+      </table>
+      <h3>4.2 流表 HTTP 响应体</h3>
+      <pre><code>struct FlowTablePayloadHead {
+    unsigned char header[3]; // 'F','L','W'
+    unsigned char nodeId;
+    unsigned char flowCount;
+};
+
+struct FlowTablePayloadRecord {
+    unsigned short flowId;
+    unsigned char nextHopId;
+    unsigned char nextHopChannel; // 1 微波，2 激光，3 电台
+    int sizeBytes;
+    unsigned char localGenerated;
+};</code></pre>
+      <p>当前固定示例在节点 1 和节点 7 间轮流返回。节点 1 返回 2 条流，节点 7 返回 8 条流，用于验证网管流表窗口的滚动显示。</p>
+    </section>
+    <section id="runtime">
+      <h2>5. 运行流程</h2>
+      <ol>
+        <li>程序启动，显示主窗口，同时启动 <code>127.0.0.1:18080</code> HTTP Server。</li>
+        <li>用户点击“开始发送”，<code>sendTimer</code> 每 1 秒触发。</li>
+        <li>每个周期先发送拓扑报文，再发送位置报文。</li>
+        <li>监控代理软件按周期 GET <code>/flow-table</code>，激励软件返回二进制流表。</li>
+        <li>用户点击“停止发送”后停止 UDP 定时发送，HTTP 服务随进程继续存在。</li>
+      </ol>
+    </section>
+    <section id="errors">
+      <h2>6. 异常与性能</h2>
+      <table>
+        <tr><th>场景</th><th>处理方式</th></tr>
+        <tr><td>HTTP 路径不匹配</td><td>返回 404 JSON 错误。</td></tr>
+        <tr><td>UDP 发送异常</td><td>捕获异常并更新界面状态。</td></tr>
+        <tr><td>高频请求流表</td><td>固定示例生成成本低，单请求同步构造即可。</td></tr>
+      </table>
+      <p>UDP 报文和 HTTP 流表均为结构体直接序列化，要求对接端保持字段大小和字节序一致。</p>
+    </section>
+    <section id="build">
+      <h2>7. 构建运行</h2>
+      <pre><code>cd test_udp_send_32
+qmake test_udp_send_32.pro
+mingw32-make
+.\test_udp_send_32.exe
+
+cd ..\UdpSend_drone
+C:\Qt\Qt5.12.12\5.12.12\mingw73_64\bin\qmake.exe UdpSend_drone.pro
+mingw32-make
+.\release\UdpSend_drone.exe</code></pre>
+      <p>工程使用 Qt Widgets 和 Qt Network。MinGW 编译时已在 <code>.pro</code> 中配置 UTF-8 编码参数。</p>
+    </section>
+    <section id="maintenance">
+      <h2>8. 维护要点</h2>
+      <ul>
+        <li>新增或修改 UDP 类型、结构体字段、示例节点时，同步更新本文档和网管文档。</li>
+        <li>修改 <code>/flow-table</code> 结构体时，必须同步更新代理软件和网管软件解析逻辑。</li>
+        <li>示例数据应保持节点号与流表所属节点一致，避免网管右键查看节点时无数据。</li>
+        <li>修改 <code>UdpSend_drone</code> 的工作信道时，应同时调整对应拓扑带宽能力和流量字段，确保网管能够计入全网利用率。</li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

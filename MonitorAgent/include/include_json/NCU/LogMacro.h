@@ -1,0 +1,26 @@
+#ifndef __LOGMACRO_H__
+#define __LOGMACRO_H__
+
+
+#define LOG_LEVEL_MIN (0)      // the minimum limit, invalid
+#define LOG_LEVEL_CRITICAL (1)
+#define LOG_LEVEL_ERROR (2)
+#define LOG_LEVEL_WARNING (3)
+#define LOG_LEVEL_INFO (4)
+#define LOG_LEVEL_EVENT (5)
+#define LOG_LEVEL_DEBUG (6)
+#define LOG_LEVEL_SERVICE_COM_LOG (7)
+
+#define LOG_LEVER_MIN LOG_LEVEL_MIN
+#define LOG_LEVER_INFO LOG_LEVEL_INFO
+#define LOG_LEVER_ERROR LOG_LEVEL_ERROR
+#define LOG_LEVER_EVENT LOG_LEVEL_EVENT
+#define LOG_LEVER_DEBUG LOG_LEVEL_DEBUG
+#define LOG_LEVER_SERVICE_COM_LOG LOG_LEVEL_SERVICE_COM_LOG
+
+#define LOG_TYPE_TO_FILE (1)
+#define LOG_TYPE_TO_CONSOLE (2)
+
+
+#endif
+

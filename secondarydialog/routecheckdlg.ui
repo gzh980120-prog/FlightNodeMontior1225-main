@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>RouteCheckDlg</class>
+ <widget class="QDialog" name="RouteCheckDlg">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1300</width>
+    <height>700</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>路由信息查看</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">QDialog
+{
+	border-image: url(:/borde/image/di.png);
+}
+
+QHeaderView
+{
+	color: rgb(158, 171, 192);
+	background-color: transparent;
+}
+QTreeWidget
+{
+	color: rgb(255, 255, 255);
+	background: transparent;
+	gridline-color: rgb(1, 104, 159);
+	font: 75 16pt &quot;微软雅黑&quot;;
+}
+QTreeWidget::item:hover
+{
+	border-image: url(:/borde/image/kuang4.png);
+}
+QTreeWidget::item:selected
+{
+	border-image: url(:/borde/image/kuang4.png);
+}
+QTreeWidget::item
+{
+	border-image: url(:/borde/image/kuang3.png);
+}
+QTreeWidget QHeaderView::section
+{
+	font: 75 16pt &quot;微软雅黑&quot;;
+	height:30px;
+}
+QHeaderView::section
+{
+	border-image: url(:/borde/image/kuang2.png);
+}</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <item>
+    <widget class="QTreeWidget" name="treeWidget">
+     <property name="editTriggers">
+      <set>QAbstractItemView::NoEditTriggers</set>
+     </property>
+     <property name="selectionMode">
+      <enum>QAbstractItemView::SingleSelection</enum>
+     </property>
+     <property name="selectionBehavior">
+      <enum>QAbstractItemView::SelectRows</enum>
+     </property>
+     <column>
+      <property name="text">
+       <string>目标节点</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>状态</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>第二跳</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>第三跳</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>第四跳</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>第五跳</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>第六跳</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>第七跳</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>第八跳</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>第九跳</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>第十跳</string>
+      </property>
+     </column>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

@@ -1,0 +1,430 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>monitorNodeView_Delay_Node</class>
+ <widget class="QDialog" name="monitorNodeView_Delay_Node">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>921</width>
+    <height>616</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Dialog</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">QWidget#widget_Title
+{
+	border-image: url(:/borde/image/touBu.png);
+}
+QDialog
+{
+	border-image: url(:/borde/image/di.png);
+}
+
+QGroupBox
+{
+	border-image: url(:/borde/image/kuang3.png);
+}
+
+QWidget
+{
+	font: 75 16pt &quot;微软雅黑&quot;;
+}
+
+QLabel#label_title
+{
+	font: 75 20pt &quot;微软雅黑&quot;;
+	color: rgb(255, 255, 255);
+	border-image: url(:/borde/image/erJibiaoti.png);
+}
+QLabel#label_status
+{
+	font: 75 16pt &quot;微软雅黑&quot;;
+}
+QPushButton#pushButton_exit
+{
+	border-image: url(:/borde/image/fanHui.png);
+}
+
+QPushButton#pb_add:!checked,#pb_avg:!checked,#pb_clear:!checked
+{
+	font: 75 14pt &quot;微软雅黑&quot;;
+	border-image: url(:/borde/image/weiDianJiAnNiu.png);
+	color: rgb(7, 251, 255);
+}
+QPushButton#pb_add:checked,#pb_avg:checked,#pb_clear:checked
+{
+	font: 75 14pt &quot;微软雅黑&quot;;
+	border-image: url(:/borde/image/dianJiAnNiu.png);
+	color: rgb(7, 251, 255);
+}
+QPushButton#pb_add:hover,#pb_avg:hover,#pb_clear:hover
+{
+	font: 75 14pt &quot;微软雅黑&quot;;
+	border-image: url(:/borde/image/dianJiAnNiu.png);
+	color: rgb(7, 251, 255);
+}
+
+/*****************************************************************************************/
+QTabWidget
+{ 
+	background: transparent
+}
+QWidget#tab,#tab_2
+{ 
+	background-image: url(:/borde/image/di.png);
+}
+
+QTabWidget::pane 
+{ 
+	border: 5px solid rgb(42,68,102);
+}
+
+QTabWidget::tab-bar 
+{
+    left: 0px; 
+}
+QTabBar::tab 
+{
+    background: rgb(22, 32, 49);
+    border: 1px solid rgb(42,68,102);
+    border-bottom-color: rgb(42,68,102); /* same as the pane color */
+}
+
+QTabBar::tab:selected, QTabBar::tab:hover 
+{
+	color: rgb(255,255,255);
+	font: 57 12pt;
+    background: rgb(42,68,102);
+	border-top-width: 3px;
+	border-right-width: 10px;
+	border-bottom-width: 3px;
+	border-left-width: 10px;
+}
+
+QTabBar::tab:!selected 
+{
+	color: rgb(150,150,150);
+	font: 57 12pt;
+    margin-top: 1px; /* make non-selected tabs look smaller */
+	border-top-width: 3px;
+	border-right-width: 3px;
+	border-bottom-width: 3px;
+	border-left-width: 3px;
+}
+
+QTabBar::tab:last:selected
+{
+	border-top-width: 3px;
+	border-right-width: 3px;
+	border-bottom-width: 3px;
+	border-left-width: 3px;
+}
+
+QTabBar::tab:last:!selected
+{
+	background: rgba(0, 0, 0, 0);
+    margin-top: 1px; /* make non-selected tabs look smaller */
+	border-top-width: 3px;
+	border-right-width: 3px;
+	border-bottom-width: 3px;
+	border-left-width: 3px;
+}
+/*****************************************************************************************/
+</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout_5">
+   <item>
+    <widget class="QWidget" name="widget_Title" native="true">
+     <layout class="QHBoxLayout" name="horizontalLayout_6">
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <item>
+       <widget class="QWidget" name="widget_Logo" native="true">
+        <property name="minimumSize">
+         <size>
+          <width>360</width>
+          <height>60</height>
+         </size>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <spacer name="horizontalSpacer_6">
+        <property name="orientation">
+         <enum>Qt::Horizontal</enum>
+        </property>
+        <property name="sizeHint" stdset="0">
+         <size>
+          <width>662</width>
+          <height>20</height>
+         </size>
+        </property>
+       </spacer>
+      </item>
+      <item>
+       <widget class="QPushButton" name="pushButton_exit">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+          <horstretch>0</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+        <property name="minimumSize">
+         <size>
+          <width>80</width>
+          <height>40</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>80</width>
+          <height>40</height>
+         </size>
+        </property>
+        <property name="focusPolicy">
+         <enum>Qt::NoFocus</enum>
+        </property>
+        <property name="text">
+         <string/>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <layout class="QVBoxLayout" name="verticalLayout_3">
+     <property name="leftMargin">
+      <number>50</number>
+     </property>
+     <property name="topMargin">
+      <number>50</number>
+     </property>
+     <property name="rightMargin">
+      <number>50</number>
+     </property>
+     <property name="bottomMargin">
+      <number>50</number>
+     </property>
+     <item>
+      <widget class="QGroupBox" name="groupBox_2">
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+         <horstretch>0</horstretch>
+         <verstretch>0</verstretch>
+        </sizepolicy>
+       </property>
+       <property name="title">
+        <string/>
+       </property>
+       <layout class="QVBoxLayout" name="verticalLayout_4">
+        <property name="leftMargin">
+         <number>20</number>
+        </property>
+        <property name="topMargin">
+         <number>20</number>
+        </property>
+        <property name="rightMargin">
+         <number>20</number>
+        </property>
+        <property name="bottomMargin">
+         <number>20</number>
+        </property>
+        <item>
+         <layout class="QHBoxLayout" name="horizontalLayout_7">
+          <item>
+           <widget class="QLabel" name="label_title">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Maximum" vsizetype="Maximum">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <property name="maximumSize">
+             <size>
+              <width>400</width>
+              <height>80</height>
+             </size>
+            </property>
+            <property name="text">
+             <string>时  延  测  试</string>
+            </property>
+            <property name="alignment">
+             <set>Qt::AlignCenter</set>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="horizontalLayout_8">
+          <item>
+           <widget class="QTabWidget" name="tabWidget">
+            <property name="tabShape">
+             <enum>QTabWidget::Triangular</enum>
+            </property>
+            <property name="currentIndex">
+             <number>0</number>
+            </property>
+            <widget class="QWidget" name="tab">
+             <attribute name="title">
+              <string>跳数时延</string>
+             </attribute>
+             <layout class="QVBoxLayout" name="verticalLayout">
+              <property name="leftMargin">
+               <number>0</number>
+              </property>
+              <property name="topMargin">
+               <number>0</number>
+              </property>
+              <property name="rightMargin">
+               <number>0</number>
+              </property>
+              <property name="bottomMargin">
+               <number>0</number>
+              </property>
+              <item>
+               <widget class="DelayShowCustomPlot" name="delay1" native="true">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+            <widget class="QWidget" name="tab_2">
+             <attribute name="title">
+              <string>激光占比时延</string>
+             </attribute>
+             <layout class="QVBoxLayout" name="verticalLayout_2">
+              <property name="leftMargin">
+               <number>0</number>
+              </property>
+              <property name="topMargin">
+               <number>0</number>
+              </property>
+              <property name="rightMargin">
+               <number>0</number>
+              </property>
+              <property name="bottomMargin">
+               <number>0</number>
+              </property>
+              <item>
+               <widget class="DelayShowCustomPlot_LLPer" name="delay2" native="true">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="horizontalLayout">
+          <item>
+           <widget class="QLabel" name="label_status">
+            <property name="text">
+             <string>未进行时延测试</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <spacer name="horizontalSpacer_2">
+            <property name="orientation">
+             <enum>Qt::Horizontal</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>40</width>
+              <height>20</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+          <item>
+           <widget class="QPushButton" name="pb_add">
+            <property name="minimumSize">
+             <size>
+              <width>120</width>
+              <height>30</height>
+             </size>
+            </property>
+            <property name="text">
+             <string>时延测试</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="pb_avg">
+            <property name="minimumSize">
+             <size>
+              <width>120</width>
+              <height>30</height>
+             </size>
+            </property>
+            <property name="text">
+             <string>计算平均值</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="pb_clear">
+            <property name="minimumSize">
+             <size>
+              <width>120</width>
+              <height>30</height>
+             </size>
+            </property>
+            <property name="text">
+             <string>清空数据</string>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </item>
+       </layout>
+      </widget>
+     </item>
+    </layout>
+   </item>
+  </layout>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>DelayShowCustomPlot</class>
+   <extends>QWidget</extends>
+   <header>qcustomplot/delayshowcustomplot.h</header>
+   <container>1</container>
+  </customwidget>
+  <customwidget>
+   <class>DelayShowCustomPlot_LLPer</class>
+   <extends>QWidget</extends>
+   <header>qcustomplot/delayshowcustomplot.h</header>
+   <container>1</container>
+  </customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
+</ui>

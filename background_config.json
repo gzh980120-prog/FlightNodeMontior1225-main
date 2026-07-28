@@ -1,0 +1,12 @@
+{
+    "backgroundMode": "baiduMap",
+    "solidColor": "#1a1a2e",
+    "imagePath": ":/borde/image/di.png",
+    "baiduMap": {
+        "apiKey": "Gj1IlWK55AS9x3rmAzpCtgCHUTUEsbmV",
+        "centerLongitude": 118.939826,
+        "centerLatitude": 32.085778,
+        "defaultZoom": 12,
+        "autoFitNodes": true
+    }
+}

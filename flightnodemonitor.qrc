@@ -1,0 +1,66 @@
+<RCC>
+    <qresource prefix="/borde">
+        <file>image/buXuanZhong.png</file>
+        <file>image/cang_weiXuanZhong.png</file>
+        <file>image/cang_xuanZhong.png</file>
+        <file>image/ceLiang.png</file>
+        <file>image/celiang_weiXuanZhong.png</file>
+        <file>image/chengSe.png</file>
+        <file>image/chuan.png</file>
+        <file>image/chuan_hong.png</file>
+        <file>image/def.png</file>
+        <file>image/di.png</file>
+        <file>image/dianJiAnNiu.png</file>
+        <file>image/diMianChe_weiXuanZhong.png</file>
+        <file>image/diMianChe_xuanZhong.png</file>
+        <file>image/erJibiaoti.png</file>
+        <file>image/fanHui.png</file>
+        <file>image/feiJI.png</file>
+        <file>image/feiJi_hong.png</file>
+        <file>image/hm.png</file>
+        <file>image/hongSe.png</file>
+        <file>image/hzj.png</file>
+        <file>image/jjj.png</file>
+        <file>image/juXing998kaoBei.png</file>
+        <file>image/juXing998kaobei3.png</file>
+        <file>image/kuang.png</file>
+        <file>image/kuang2.png</file>
+        <file>image/kuang3.png</file>
+        <file>image/kuang4.png</file>
+        <file>image/kuangYou.png</file>
+        <file>image/kuangZhong.png</file>
+        <file>image/kuangZuo.png</file>
+        <file>image/lianLuGanYu.png</file>
+        <file>image/Logo_052D.png</file>
+        <file>image/Logo_Car.png</file>
+        <file>image/luYouGuiHua.png</file>
+        <file>image/lvSe.png</file>
+        <file>image/PLAY kaobei 2.png</file>
+        <file>image/PLAY kaobei.png</file>
+        <file>image/PLAY.png</file>
+        <file>image/qzj.png</file>
+        <file>image/sheBeiGanYu.png</file>
+        <file>image/souSuo.png</file>
+        <file>image/touBu.png</file>
+        <file>image/weiDianJiAnNiu.png</file>
+        <file>image/wrj.png</file>
+        <file>image/xingZhuang517.png</file>
+        <file>image/xingZhuang517kaoBei.png</file>
+        <file>image/xingZhuang517kaoBei2.png</file>
+        <file>image/xuanzhong.png</file>
+        <file>image/yjj.png</file>
+        <file>image/yuanJiaoJuXing1.png</file>
+        <file>image/yuanJiaoJuXing1kaoBei.png</file>
+        <file>image/yuanJiaoJuXing1kaoBei2.png</file>
+        <file>image/zu1693.png</file>
+        <file>image/zu1696.png</file>
+        <file>image/uav_weiXuanZhong.png</file>
+        <file>image/uav_xuanZhong.png</file>
+    </qresource>
+    <qresource prefix="/11">
+        <file>222</file>
+        <file>0824</file>
+        <file>0824.json</file>
+    </qresource>
+    <qresource prefix="/"/>
+</RCC>
