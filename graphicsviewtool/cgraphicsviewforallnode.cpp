@@ -9,7 +9,7 @@
 #include <QMenu>
 #include <QVariantMap>
 #include <QList>
-#include "math.h"
+#include <cmath>
 #include "cgraphicsviewforallnode.h"
 #include "FlightNodeMonitorManagement.h"
 #include "accessnodelocation.h"
@@ -883,6 +883,36 @@ bool CGraphicsViewForAllNode::_bGetNodeCoordBase(MonitorNodeInfo info, double &x
             }
             bRet = true;
         }
+        else if(info.getNodeType() == 3 && !info.isRegisteredNode())
+        {
+            // 未注册接入节点不查询 CORE；按稳定角度放在其骨干节点周围。
+            const QMap<MonitorNodeLink, bool> accessLinks =
+                FlightNodeMonitorManagement::ins()->getAccessNodeLinks();
+            for(QMap<MonitorNodeLink, bool>::const_iterator it =
+                    accessLinks.constBegin();
+                it != accessLinks.constEnd(); ++it)
+            {
+                if(!it.key().isNodeLink(info.getNodeNum()))
+                    continue;
+                const int backboneId =
+                    it.key().m_nNode1Num == info.getNodeNum()
+                    ? it.key().m_nNode2Num
+                    : it.key().m_nNode1Num;
+                FlightNodeIconItem* backbone =
+                    m_nodeIdToItemMap.value(backboneId, nullptr);
+                if(backbone == nullptr || !backbone->isVisible())
+                    continue;
+
+                const int slot = qAbs(info.getNodeNum()) % 12;
+                const double angle =
+                    (slot * 30.0 - 90.0)
+                    * 3.14159265358979323846 / 180.0;
+                const double radius = 70.0;
+                x = backbone->pos().x() + std::cos(angle) * radius;
+                y = backbone->pos().y() + std::sin(angle) * radius;
+                return true;
+            }
+        }
     }
     else if(m_nItemDistribution == 1)
     {
@@ -1080,7 +1110,7 @@ void CGraphicsViewForAllNode::_refreshAccessNodeLinks()
         if(line == nullptr)
         {
             line = new QGraphicsLineItem();
-            QPen pen(QColor(0, 190, 255));
+            QPen pen(QColor(0, 70, 180));
             pen.setWidth(2);
             pen.setStyle(Qt::DashLine);
             line->setPen(pen);

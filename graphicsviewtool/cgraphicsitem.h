@@ -107,6 +107,7 @@ private:
 
     unsigned int m_nComputePower;//算力，部分情况下需要显示
 
+    bool m_bAccessNode;//是否为接入节点（由节点类型判断）
     bool m_bHighLight;//高亮状态
 
     QVector<FlightNodeExpendBaseItem*> m_vecExpendItem;//拓展信息Item

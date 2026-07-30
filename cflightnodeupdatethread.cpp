@@ -14,7 +14,8 @@
 
 CNodeInfoUpdateThread::CNodeInfoUpdateThread(QObject *parent)
     : QObject(parent),
-      m_accessNodeRegistry(ExeConfigManagement::instance()->getCoreLocationConfig().accessNodeMacMap),
+      m_nodeRegistry(&ExeConfigManagement::instance()->getNodeRegistry()),
+      m_accessNodeRegistry(m_nodeRegistry, &m_unknownNodeRegistry),
       m_accessNodeOfflineTimeoutMs(
           ExeConfigManagement::instance()->getCoreLocationConfig().offlineTimeoutMs)
 {
@@ -25,7 +26,78 @@ void CNodeInfoUpdateThread::publishCoreLocationNodeIds()
 {
     emit activeCoreLocationNodeIdsChanged(
         mergeCoreLocationNodeIds(m_activeCoreBackboneNodeIds,
-                                 m_activeAccessNodeIds));
+                                 m_activeRegisteredAccessNodeIds));
+}
+
+void CNodeInfoUpdateThread::applyBackboneDisplayMetadata(
+    int nodeId,
+    MonitorNodeInfo* info)
+{
+    if(!info)
+        return;
+
+    NodeRegistration registration;
+    if(m_nodeRegistry
+       && m_nodeRegistry->registrationForId(nodeId, &registration)
+       && registration.type == RegisteredNodeType::Backbone)
+    {
+        info->setDisplayMetadata(
+            QString::number(nodeId),
+            iconTypeForNodeObject(registration.object),
+            true);
+        return;
+    }
+
+    const UnknownNodeIdentity identity =
+        m_unknownNodeRegistry.backboneIdentity(nodeId);
+    info->setDisplayMetadata(
+        identity.displayName,
+        iconTypeForNodeObject(NodeObjectType::Uav),
+        false);
+}
+
+void CNodeInfoUpdateThread::applyAccessResolution(
+    const AccessNodeResolution& resolution)
+{
+    FlightNodeMonitorManagement* mng = FlightNodeMonitorManagement::ins();
+
+    const QSet<int> removedRegistered =
+        m_activeRegisteredAccessNodeIds - resolution.activeRegisteredNodeIds;
+    for(QSet<int>::const_iterator it = removedRegistered.constBegin();
+        it != removedRegistered.constEnd(); ++it)
+    {
+        mng->nodeDisconnect(*it);
+    }
+
+    m_activeAccessNodeIds = resolution.activeNodeIds;
+    m_activeRegisteredAccessNodeIds =
+        resolution.activeRegisteredNodeIds;
+    mng->setAccessNodeRelations(resolution.backboneToAccessNodeIds);
+
+    for(QVector<ResolvedAccessNode>::const_iterator it =
+            resolution.resolvedNodes.constBegin();
+        it != resolution.resolvedNodes.constEnd(); ++it)
+    {
+        MonitorNodeInfo info = mng->getNodeInfo(it->nodeId);
+        if(info.getNodeNum() == -1)
+        {
+            info.setNodeNum(it->nodeId);
+            info.setNodeType(3);
+            info.setDisplayMetadata(it->displayName,
+                                    it->iconType,
+                                    it->registeredNode);
+            info.refreshAlive();
+            mng->addNodeInfo(info);
+        }
+        else if(info.getNodeType() == 3)
+        {
+            mng->setNodeDisplayMetadata(it->nodeId,
+                                        it->displayName,
+                                        it->iconType,
+                                        it->registeredNode);
+            mng->refreshNodeAlive(it->nodeId);
+        }
+    }
 }
 
 
@@ -221,21 +293,20 @@ void CNodeInfoUpdateThread::updateNodeAlive()
     for(QMap<int, MonitorNodeInfo>::const_iterator it = nodes.begin(); it != nodes.end(); ++it)
     {
         const qint64 lastUpdateMs = it.value().getNodeLastTime().toMSecsSinceEpoch();
-        const bool expired = MonitorNodeInfo::isAccessNodeId(it.key())
+        const bool expired = it.value().getNodeType() == 3
                 ? isAccessNodeLocationExpired(lastUpdateMs, nowMs, m_accessNodeOfflineTimeoutMs)
                 : nowMs - lastUpdateMs > 8000;
         if(expired && it.value().getNodeStatus() == 1)
         {
             bool locationSetChanged = false;
-            if(it.key() >= 1 && it.key() <= MAX_GUGAN_NUM)
+            if(it.value().getNodeType() == 1)
             {
                 const AccessNodeResolution resolution =
                     m_accessNodeRegistry.removeBackbone(it.key());
-                m_activeAccessNodeIds = resolution.activeNodeIds;
-                mng->setAccessNodeRelations(resolution.backboneToAccessNodeIds);
+                applyAccessResolution(resolution);
                 locationSetChanged = true;
             }
-            if(MonitorNodeInfo::isCoreVirtualBackboneId(it.key()))
+            if(m_nodeRegistry && m_nodeRegistry->isVirtualBackbone(it.key()))
             {
                 m_activeCoreBackboneNodeIds.remove(it.key());
                 locationSetChanged = true;
@@ -261,28 +332,63 @@ void CNodeInfoUpdateThread::applyAccessNodeLocations(
         MonitorNodeCoord coord;
         coord.setCoreCanvasPosition(it->canvasX, it->canvasY, it->canvasZ);
 
-        if(MonitorNodeInfo::isCoreVirtualBackboneId(it->nodeId))
+        const bool activeAsBackbone =
+            m_activeCoreBackboneNodeIds.contains(it->nodeId);
+        const bool activeAsAccess =
+            m_activeRegisteredAccessNodeIds.contains(it->nodeId);
+
+        // 同一节点号同时被骨干报文与接入 MAC 映射占用时，骨干身份优先。
+        if(activeAsBackbone)
         {
-            if(m_activeCoreBackboneNodeIds.contains(it->nodeId))
-                mng->setFlightNodeCoreCoordWithoutAliveRefresh(it->nodeId, coord);
+            if(activeAsAccess &&
+               !m_reportedAccessNodeIdConflicts.contains(it->nodeId))
+            {
+                qWarning().noquote()
+                    << QString("接入节点号冲突: 节点号=%1 已被在线骨干节点占用，忽略该接入节点位置")
+                           .arg(it->nodeId);
+                m_reportedAccessNodeIdConflicts.insert(it->nodeId);
+            }
+            mng->setFlightNodeCoreCoordWithoutAliveRefresh(it->nodeId, coord);
             continue;
         }
 
-        if(!m_activeAccessNodeIds.contains(it->nodeId) ||
-           !MonitorNodeInfo::isAccessNodeId(it->nodeId))
+        if(!activeAsAccess)
             continue;
 
         MonitorNodeInfo info = mng->getNodeInfo(it->nodeId);
-        if(info.getNodeNum() == -1)
+        const AccessNodeLocationAction action =
+            resolveAccessNodeLocationAction(
+                m_activeAccessNodeIds,
+                it->nodeId,
+                info.getNodeNum() == -1 ? -1 : info.getNodeType());
+        if(action == AccessNodeLocationAction::Create)
         {
             info.setNodeNum(it->nodeId);
             info.setNodeType(3);
+            NodeRegistration registration;
+            if(m_nodeRegistry
+               && m_nodeRegistry->registrationForId(it->nodeId, &registration)
+               && registration.type == RegisteredNodeType::Access)
+            {
+                info.setDisplayMetadata(
+                    QString::number(it->nodeId),
+                    iconTypeForNodeObject(registration.object),
+                    true);
+            }
             info.setNodeCoord(coord);
             mng->addNodeInfo(info);
         }
-        else
+        else if(action == AccessNodeLocationAction::Update)
         {
             mng->setFlightNodeCoord(it->nodeId, coord);
+        }
+        else if(action == AccessNodeLocationAction::Conflict &&
+                !m_reportedAccessNodeIdConflicts.contains(it->nodeId))
+        {
+            qWarning().noquote()
+                << QString("接入节点号冲突: 节点号=%1 已被非接入节点占用，忽略该接入节点位置")
+                       .arg(it->nodeId);
+            m_reportedAccessNodeIdConflicts.insert(it->nodeId);
         }
     }
 }
@@ -310,72 +416,77 @@ void CNodeInfoUpdateThread::_updateFlightNode_Topo(QByteArray arr)
             {
                 info.setNodeNum(nNodeNum);
                 info.setNodeType(nNodeTpye);
+                applyBackboneDisplayMetadata(nNodeNum, &info);
                 mng->addNodeInfo(info);
+            }
+            else
+            {
+                applyBackboneDisplayMetadata(nNodeNum, &info);
+                mng->setNodeDisplayMetadata(nNodeNum,
+                                            info.getNodeName(),
+                                            info.getIconType(),
+                                            info.isRegisteredNode());
             }
             GUGAN_UP_FRAME* t = (GUGAN_UP_FRAME*)arr.data();
 
-            if(t->node_id == 27)
-            {
-                qDebug()<<"27节点拓扑信息如下：";
-                qDebug()<<"27到28的拓扑情况： send: "<<t->topo[26][27];
-            }
-            if(t->node_id == 28)
-            {
-                qDebug()<<"28节点拓扑信息如下：";
-                qDebug()<<"28到27的拓扑情况： send: "<<t->topo[27][26];
-            }
-            if(t->node_id == 10)
-            {
-                qDebug()<<"10节点流量信息如下：";
-                qDebug()<<"10到13的流量情况： send: "<<t->send_len_mw[12]<<"recv: "<<t->recv_len_mw[12];
-            }
 
-            else if(t->node_id == 13)
+            if(t->node_id == 4)
             {
-                qDebug()<<"13节点流量信息如下：";
-                qDebug()<<"13到10的流量情况： send: "<<t->send_len_mw[9]<<"recv: "<<t->recv_len_mw[9];
-                qDebug()<<"13到7的流量情况： send: "<<t->send_len_mw[6]<<"recv: "<<t->recv_len_mw[6];
+                qDebug()<<"4节点拓扑信息如下：";
+                qDebug()<<"4到8的拓扑情况： "<<t->topo[3][7];
             }
+//            if(t->node_id == 27)
+//            {
+//                qDebug()<<"27节点拓扑信息如下：";
+//                qDebug()<<"27到28的拓扑情况： send: "<<t->topo[26][27];
+//            }
+//            if(t->node_id == 28)
+//            {
+//                qDebug()<<"28节点拓扑信息如下：";
+//                qDebug()<<"28到27的拓扑情况： send: "<<t->topo[27][26];
+//            }
+//            if(t->node_id == 10)
+//            {
+//                qDebug()<<"10节点流量信息如下：";
+//                qDebug()<<"10到13的流量情况： send: "<<t->send_len_mw[12]<<"recv: "<<t->recv_len_mw[12];
+//            }
 
-            else if(t->node_id == 7)
-            {
-                qDebug()<<"7节点流量信息如下：";
-                qDebug()<<"7到13的流量情况： send: "<<t->send_len_mw[12]<<"recv: "<<t->recv_len_mw[12];
-                qDebug()<<"7到5的流量情况： send: "<<t->send_len_mw[4]<<"recv: "<<t->recv_len_mw[4];
-            }
-            else if(t->node_id == 5)
-            {
-                qDebug()<<"5节点流量信息如下：";
-                qDebug()<<"5到7的流量情况： send: "<<t->send_len_mw[6]<<"recv: "<<t->recv_len_mw[6];
-                qDebug()<<"5到19的流量情况： send: "<<t->send_len_mw[18]<<"recv: "<<t->recv_len_mw[18];
-            }
-            else if(t->node_id == 19)
-            {
-                qDebug()<<"19节点流量信息如下：";
-                qDebug()<<"19到5的流量情况： send: "<<t->send_len_mw[4]<<"recv: "<<t->recv_len_mw[4];
-            }
+//            else if(t->node_id == 13)
+//            {
+//                qDebug()<<"13节点流量信息如下：";
+//                qDebug()<<"13到10的流量情况： send: "<<t->send_len_mw[9]<<"recv: "<<t->recv_len_mw[9];
+//                qDebug()<<"13到7的流量情况： send: "<<t->send_len_mw[6]<<"recv: "<<t->recv_len_mw[6];
+//            }
+
+//            else if(t->node_id == 7)
+//            {
+//                qDebug()<<"7节点流量信息如下：";
+//                qDebug()<<"7到13的流量情况： send: "<<t->send_len_mw[12]<<"recv: "<<t->recv_len_mw[12];
+//                qDebug()<<"7到5的流量情况： send: "<<t->send_len_mw[4]<<"recv: "<<t->recv_len_mw[4];
+//            }
+//            else if(t->node_id == 5)
+//            {
+//                qDebug()<<"5节点流量信息如下：";
+//                qDebug()<<"5到7的流量情况： send: "<<t->send_len_mw[6]<<"recv: "<<t->recv_len_mw[6];
+//                qDebug()<<"5到19的流量情况： send: "<<t->send_len_mw[18]<<"recv: "<<t->recv_len_mw[18];
+//            }
+//            else if(t->node_id == 19)
+//            {
+//                qDebug()<<"19节点流量信息如下：";
+//                qDebug()<<"19到5的流量情况： send: "<<t->send_len_mw[4]<<"recv: "<<t->recv_len_mw[4];
+//            }
 
 
             mng->setNodeInfoFromGUGAN(nNodeNum, t);
 
-            if(MonitorNodeInfo::isCoreVirtualBackboneId(nNodeNum))
+            if(m_nodeRegistry && m_nodeRegistry->isVirtualBackbone(nNodeNum))
                 m_activeCoreBackboneNodeIds.insert(nNodeNum);
 
             // 每个骨干节点只保留最近一次接入集合，所有骨干集合取并集后交给 CORE 查询线程。
             const AccessNodeResolution resolution = m_accessNodeRegistry.updateBackbone(
                 nNodeNum, t->num_jieru, t->mac);
-            m_activeAccessNodeIds = resolution.activeNodeIds;
-            mng->setAccessNodeRelations(resolution.backboneToAccessNodeIds);
+            applyAccessResolution(resolution);
             publishCoreLocationNodeIds();
-            for(QVector<QByteArray>::const_iterator it = resolution.unknownMacs.constBegin();
-                it != resolution.unknownMacs.constEnd(); ++it)
-            {
-                if(!m_reportedUnknownMacs.contains(*it))
-                {
-                    m_reportedUnknownMacs.insert(*it);
-                    qWarning() << "新版骨干报文包含未配置的接入节点MAC:" << *it;
-                }
-            }
         }
         else if(nNodeTpye == 2)
         {
@@ -385,7 +496,16 @@ void CNodeInfoUpdateThread::_updateFlightNode_Topo(QByteArray arr)
             {
                 info.setNodeNum(nNodeNum);
                 info.setNodeType(nNodeTpye);
+                applyBackboneDisplayMetadata(nNodeNum, &info);
                 mng->addNodeInfo(info);
+            }
+            else
+            {
+                applyBackboneDisplayMetadata(nNodeNum, &info);
+                mng->setNodeDisplayMetadata(nNodeNum,
+                                            info.getNodeName(),
+                                            info.getIconType(),
+                                            info.isRegisteredNode());
             }
             QYZQ_UP_FRAME* t = (QYZQ_UP_FRAME*)arr.data();
             mng->setNodeInfoFromQYZQ(nNodeNum, t);
@@ -402,11 +522,16 @@ void CNodeInfoUpdateThread::_updateFlightNode_UDPCoord(QByteArray arr)
         memcpy(&lo, arr.data(), arr.size());
 
         int nId = lo.node_id;
-        // 41～60 的位置只信任网管本机 CORE 查询结果，忽略监控代理的旧式 2 号位置载荷。
-        if(MonitorNodeInfo::isAccessNodeId(nId)
-                || MonitorNodeInfo::isCoreVirtualBackboneId(nId))
-            return;
+        // 接入节点的位置只信任网管本机 CORE 查询结果；按配置/节点类型识别，不再依赖编号区间。
         MonitorNodeInfo info = mng->getNodeInfo(nId);
+        const bool accessOwnedId =
+            info.getNodeType() == 3 ||
+            ((m_activeAccessNodeIds.contains(nId) ||
+              m_accessNodeRegistry.isRegisteredAccessNodeId(nId)) &&
+             info.getNodeNum() == -1);
+        if(accessOwnedId ||
+           (m_nodeRegistry && m_nodeRegistry->isVirtualBackbone(nId)))
+            return;
         MonitorNodeCoord coord;
 #ifdef USE_WEBENGINE
         if(ExeConfigManagement::instance()->isMapMode())
@@ -432,12 +557,13 @@ void CNodeInfoUpdateThread::_updateFlightNode_UDPCoord(QByteArray arr)
         }
         else
         {
-            //没有节点信息时根据ID判断节点类型；41～60为独立接入节点。
+            //没有节点信息时按旧式位置协议的既有编号规则判断节点类型。
             info.setNodeNum(nId);
             const int nodeType = MonitorNodeInfo::getNodeTypeFromLocationId(nId);
             if(nodeType < 0)
                 return;//不处理小于等于零时的情况
             info.setNodeType(nodeType);
+            applyBackboneDisplayMetadata(nId, &info);
 
             info.setNodeCoord(coord);
             mng->addNodeInfo(info);

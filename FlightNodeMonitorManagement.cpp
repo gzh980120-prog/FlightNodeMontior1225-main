@@ -467,6 +467,38 @@ bool FlightNodeMonitorManagement::setFlightNodeCoreCoordWithoutAliveRefresh(
     return updated;
 }
 
+bool FlightNodeMonitorManagement::setNodeDisplayMetadata(
+    int nNum,
+    const QString& displayName,
+    int iconType,
+    bool registeredNode)
+{
+    m_lockRW.lockForWrite();
+    bool updated = false;
+    QMap<int, MonitorNodeInfo>::iterator node = m_nodeIdToInfoMap.find(nNum);
+    if(node != m_nodeIdToInfoMap.end())
+    {
+        node.value().setDisplayMetadata(displayName, iconType, registeredNode);
+        updated = true;
+    }
+    m_lockRW.unlock();
+    return updated;
+}
+
+bool FlightNodeMonitorManagement::refreshNodeAlive(int nNum)
+{
+    m_lockRW.lockForWrite();
+    bool updated = false;
+    QMap<int, MonitorNodeInfo>::iterator node = m_nodeIdToInfoMap.find(nNum);
+    if(node != m_nodeIdToInfoMap.end())
+    {
+        node.value().refreshAlive();
+        updated = true;
+    }
+    m_lockRW.unlock();
+    return updated;
+}
+
 bool FlightNodeMonitorManagement::setNodeInfoFromGUGAN(int nodeId, GUGAN_UP_FRAME* frame)
 {
     m_lockRW.lockForWrite();
@@ -476,13 +508,18 @@ bool FlightNodeMonitorManagement::setNodeInfoFromGUGAN(int nodeId, GUGAN_UP_FRAM
         //更新节点的内部信息
         m_nodeIdToInfoMap[nodeId].updateFromGUGANInfo(frame);
 
-        _updateGGLink(nodeId, frame->topo, frame->work_mode);
-        _updateZQLinkFromGGWithFlow(nodeId, frame->qyzq_info);
+        //协议数组仍固定为32项。大于32的注册节点可显示，但不得索引
+        //骨干拓扑、路由、流量等定长数组。
+        if(isGuganProtocolNodeId(nodeId))
+        {
+            _updateGGLink(nodeId, frame->topo, frame->work_mode);
+            _updateZQLinkFromGGWithFlow(nodeId, frame->qyzq_info);
 
-        //维护链接流量
-        _updateGGLinkFlow(nodeId, frame->send_len_ll, frame->recv_len_ll
-                          ,frame->send_len_mw,frame->recv_len_mw
-                          ,frame->send_len_dt,frame->recv_len_dt);
+            //维护链接流量
+            _updateGGLinkFlow(nodeId, frame->send_len_ll, frame->recv_len_ll
+                              ,frame->send_len_mw,frame->recv_len_mw
+                              ,frame->send_len_dt,frame->recv_len_dt);
+        }
 
         bRet = true;
     }

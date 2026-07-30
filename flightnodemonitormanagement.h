@@ -69,6 +69,9 @@ public:
     void nodeDisconnect(int);//节点断开链接，设置为失联
     bool setFlightNodeCoord(int nNum,const MonitorNodeCoord& coord);//设置节点坐标信息(必须是已存在的节点)
     bool setFlightNodeCoreCoordWithoutAliveRefresh(int nNum, const MonitorNodeCoord& coord);//仅更新CORE画布位置，不刷新骨干报文在线时间
+    bool setNodeDisplayMetadata(int nNum, const QString& displayName,
+                                int iconType, bool registeredNode);
+    bool refreshNodeAlive(int nNum);
     bool setNodeInfoFromGUGAN(int nNum, GUGAN_UP_FRAME* info);//设置节点拓展信息(必须是已存在的节点)
     bool setNodeInfoFromQYZQ(int nNum, QYZQ_UP_FRAME* info);//设置节点拓展信息(必须是已存在的节点)
 

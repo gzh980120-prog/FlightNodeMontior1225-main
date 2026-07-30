@@ -30,11 +30,24 @@ int main()
                  "CORE RPC timeout must be three hundred milliseconds");
     ok &= expect(config.offlineTimeoutMs == 8000,
                  "access-node offline timeout must be eight seconds");
-    ok &= expect(config.accessNodeMacMap.size() == 20,
-                 "configuration must contain all twenty fixed MAC mappings");
-    ok &= expect(config.accessNodeMacMap.value("00:00:00:AA:00:00") == 41 &&
-                 config.accessNodeMacMap.value("02:60:A4:59:BD:2F") == 60,
-                 "real and generated MAC mappings must resolve to nodes 41 and 60");
+    const NodeRegistry& registry =
+        ExeConfigManagement::instance()->getNodeRegistry();
+    ok &= expect(registry.backboneCount() == 20
+                     && registry.accessCount() == 20,
+                 "configuration must load twenty backbones and twenty access nodes");
+    int node32 = 0;
+    int node60 = 0;
+    ok &= expect(registry.accessNodeIdForMac(
+                     "00:00:00:AA:00:2F", &node32)
+                     && registry.accessNodeIdForMac(
+                         "02:60:A4:59:BD:2F", &node60)
+                     && node32 == 32
+                     && node60 == 60,
+                 "configured MAC mappings must resolve to nodes 32 and 60");
+    ok &= expect(registry.virtualBackboneIds()
+                     == QSet<int>({1, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+                                   13, 14, 15, 16, 17, 18, 19, 20, 21, 22}),
+                 "virtual backbone IDs must come from NodeRegistry");
 
     if(ok)
     {

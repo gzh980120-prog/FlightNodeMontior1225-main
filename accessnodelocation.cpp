@@ -110,15 +110,14 @@ private:
 };
 }
 
-AccessNodeRegistry::AccessNodeRegistry(const QMap<QByteArray, int>& macToNodeId)
-    : m_macToNodeId(macToNodeId)
+AccessNodeRegistry::AccessNodeRegistry(
+    const NodeRegistry* nodeRegistry,
+    UnknownNodeRegistry* unknownNodeRegistry)
+    : m_nodeRegistry(nodeRegistry),
+      m_unknownNodeRegistry(unknownNodeRegistry
+                                ? unknownNodeRegistry
+                                : &m_ownedUnknownNodeRegistry)
 {
-}
-
-void AccessNodeRegistry::setMacToNodeId(const QMap<QByteArray, int>& macToNodeId)
-{
-    m_macToNodeId = macToNodeId;
-    m_backboneToAccessNodeIds.clear();
 }
 
 QByteArray AccessNodeRegistry::formatMac(const unsigned char mac[ACCESS_NODE_MAC_LEN])
@@ -140,7 +139,6 @@ AccessNodeResolution AccessNodeRegistry::updateBackbone(
     const unsigned char mac[MAX_ACCESS_NODE_NUM][ACCESS_NODE_MAC_LEN])
 {
     QSet<int> resolvedForBackbone;
-    QVector<QByteArray> unknownMacs;
     const int count = qMin(static_cast<int>(accessNodeCount), MAX_ACCESS_NODE_NUM);
 
 //    qInfo().noquote()
@@ -156,35 +154,47 @@ AccessNodeResolution AccessNodeRegistry::updateBackbone(
 //            << QString("接入MAC[%1]=%2")
 //                   .arg(i)
 //                   .arg(QString::fromLatin1(normalizedMac));
-        const QMap<QByteArray, int>::const_iterator found = m_macToNodeId.constFind(normalizedMac);
-        if(found == m_macToNodeId.constEnd())
+        ResolvedAccessNode resolved;
+        resolved.mac = normalizedMac;
+
+        int registeredNodeId = 0;
+        if(m_nodeRegistry
+           && m_nodeRegistry->accessNodeIdForMac(normalizedMac,
+                                                &registeredNodeId))
         {
-            unknownMacs.append(normalizedMac);
-            continue;
+            NodeRegistration registration;
+            if(!m_nodeRegistry->registrationForId(registeredNodeId,
+                                                  &registration)
+               || registration.type != RegisteredNodeType::Access)
+            {
+                continue;
+            }
+            resolved.nodeId = registeredNodeId;
+            resolved.registeredNode = true;
+            resolved.displayName = QString::number(registeredNodeId);
+            resolved.iconType = iconTypeForNodeObject(registration.object);
         }
-//        qInfo().noquote()
-//            << QString("MAC映射: %1 -> 节点号=%2")
-//                   .arg(QString::fromLatin1(normalizedMac))
-//                   .arg(found.value());
-        resolvedForBackbone.insert(found.value());
+        else
+        {
+            const UnknownNodeIdentity identity =
+                m_unknownNodeRegistry->accessIdentity(normalizedMac);
+            resolved.nodeId = identity.runtimeNodeId;
+            resolved.displayName = identity.displayName;
+            resolved.iconType = iconTypeForNodeObject(NodeObjectType::Car);
+        }
+
+        resolvedForBackbone.insert(resolved.nodeId);
+        m_resolvedNodeById.insert(resolved.nodeId, resolved);
     }
 
     m_backboneToAccessNodeIds.insert(backboneNodeId, resolvedForBackbone);
-
-    AccessNodeResolution result;
-    result.activeNodeIds = activeNodeIds();
-    result.backboneToAccessNodeIds = m_backboneToAccessNodeIds;
-    result.unknownMacs = unknownMacs;
-    return result;
+    return currentResolution();
 }
 
 AccessNodeResolution AccessNodeRegistry::removeBackbone(int backboneNodeId)
 {
     m_backboneToAccessNodeIds.remove(backboneNodeId);
-    AccessNodeResolution result;
-    result.activeNodeIds = activeNodeIds();
-    result.backboneToAccessNodeIds = m_backboneToAccessNodeIds;
-    return result;
+    return currentResolution();
 }
 
 QSet<int> AccessNodeRegistry::activeNodeIds() const
@@ -196,6 +206,49 @@ QSet<int> AccessNodeRegistry::activeNodeIds() const
         result.unite(it.value());
     }
     return result;
+}
+
+bool AccessNodeRegistry::isRegisteredAccessNodeId(int nodeId) const
+{
+    if(!m_nodeRegistry)
+        return false;
+    NodeRegistration registration;
+    return m_nodeRegistry->registrationForId(nodeId, &registration)
+        && registration.type == RegisteredNodeType::Access;
+}
+
+AccessNodeResolution AccessNodeRegistry::currentResolution() const
+{
+    AccessNodeResolution result;
+    result.activeNodeIds = activeNodeIds();
+    result.backboneToAccessNodeIds = m_backboneToAccessNodeIds;
+
+    for(QSet<int>::const_iterator it = result.activeNodeIds.constBegin();
+        it != result.activeNodeIds.constEnd(); ++it)
+    {
+        const QMap<int, ResolvedAccessNode>::const_iterator resolved =
+            m_resolvedNodeById.constFind(*it);
+        if(resolved == m_resolvedNodeById.constEnd())
+            continue;
+        result.resolvedNodes.append(resolved.value());
+        if(resolved.value().registeredNode)
+            result.activeRegisteredNodeIds.insert(*it);
+    }
+    return result;
+}
+
+AccessNodeLocationAction resolveAccessNodeLocationAction(
+    const QSet<int>& activeAccessNodeIds,
+    int nodeId,
+    int existingNodeType)
+{
+    if(!activeAccessNodeIds.contains(nodeId))
+        return AccessNodeLocationAction::Ignore;
+    if(existingNodeType < 0)
+        return AccessNodeLocationAction::Create;
+    if(existingNodeType == 3)
+        return AccessNodeLocationAction::Update;
+    return AccessNodeLocationAction::Conflict;
 }
 
 bool isAccessNodeLocationExpired(qint64 lastSuccessfulUpdateMs,

@@ -30,6 +30,8 @@ DEFINES += QT_DEPRECATED_WARNINGS
 
 SOURCES += \
     accessnodelocation.cpp \
+    noderegistry.cpp \
+    unknownnoderegistry.cpp \
     cnetserver.cpp \
     graphicsviewtool/cgraphicsitem.cpp \
     graphicsviewtool/cgraphicsviewforallnode.cpp \
@@ -72,6 +74,8 @@ SOURCES += \
 
 HEADERS += \
     accessnodelocation.h \
+    noderegistry.h \
+    unknownnoderegistry.h \
     cnetserver.h \
     graphicsviewtool/cgraphicsitem.h \
     graphicsviewtool/linkchannelgeometry.h \

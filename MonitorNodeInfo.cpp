@@ -26,48 +26,15 @@ QString MonitorNodeInfo::getNameFromId(int id)
     return QString::number(nRet);
 }
 
-bool MonitorNodeInfo::isAccessNodeId(int id)
-{
-    return id >= 41 && id <= 60;
-}
-
-bool MonitorNodeInfo::isCoreVirtualBackboneId(int id)
-{
-    return id == 1 || (id >= 3 && id <= 11) || (id >= 13 && id <= 22);
-}
-
 int MonitorNodeInfo::getNodeTypeFromLocationId(int id)
 {
     if(id == 33)
         return 0;
-    if(isAccessNodeId(id))
-        return 3;
     if(id > 33)
         return 2;
     if(id > 0)
         return 1;
     return -1;
-}
-
-int MonitorNodeInfo::getIconTypeFromId(int id)
-{
-    if(id >= 41 && id <= 45)
-        return 5;//jjj.png
-    if(id >= 46 && id <= 50)
-        return 6;//qzj.png
-    if(id >= 51 && id <= 55)
-        return 4;//hm.png
-    if(id >= 56 && id <= 60)
-        return 10;//yjj.png
-
-    //保留原有地面节点和增强节点图标规则。
-    if(id == 33)
-        return 3;
-    if(id == 37)
-        return 4;
-    if(id > 37 && id < 41)
-        return 6;
-    return 0;
 }
 
 void MonitorNodeInfo::updateFromGUGANInfo(GUGAN_UP_FRAME *info)

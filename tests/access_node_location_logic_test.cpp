@@ -58,21 +58,6 @@ public:
 
 namespace
 {
-QString capturedCoreLocationMessage;
-QStringList capturedInfoMessages;
-
-void captureCoreLocationMessage(QtMsgType type,
-                                const QMessageLogContext&,
-                                const QString& message)
-{
-    if(type == QtInfoMsg)
-    {
-        capturedInfoMessages.append(message);
-        if(message.contains("X=423.000") && message.contains("Y=121.000"))
-            capturedCoreLocationMessage = message;
-    }
-}
-
 bool expect(bool condition, const char* message)
 {
     if (!condition)
@@ -83,12 +68,23 @@ bool expect(bool condition, const char* message)
     return true;
 }
 
-QMap<QByteArray, int> testMacMap()
+QVector<NodeRegistration> testRegistrations()
 {
-    QMap<QByteArray, int> result;
-    result.insert("02:41:A7:1C:93:5E", 41);
-    result.insert("02:42:6D:B8:20:F1", 42);
-    result.insert("02:43:C4:72:0A:9B", 43);
+    QVector<NodeRegistration> result;
+    const QByteArray macs[] = {
+        "02:41:A7:1C:93:5E",
+        "02:42:6D:B8:20:F1",
+        "02:43:C4:72:0A:9B"
+    };
+    for(int i = 0; i < 3; ++i)
+    {
+        NodeRegistration access;
+        access.id = 41 + i;
+        access.type = RegisteredNodeType::Access;
+        access.object = NodeObjectType::Car;
+        access.mac = macs[i];
+        result.append(access);
+    }
     return result;
 }
 }
@@ -101,14 +97,21 @@ int main(int argc, char* argv[])
         1, 3, 4, 5, 6, 7, 8, 9, 10, 11,
         13, 14, 15, 16, 17, 18, 19, 20, 21, 22
     };
-    QSet<int> actualCoreBackbones;
-    for(int nodeId = 1; nodeId <= 32; ++nodeId)
+    QVector<NodeRegistration> backboneRegistrations;
+    for(QSet<int>::const_iterator it = expectedCoreBackbones.constBegin();
+        it != expectedCoreBackbones.constEnd(); ++it)
     {
-        if(MonitorNodeInfo::isCoreVirtualBackboneId(nodeId))
-            actualCoreBackbones.insert(nodeId);
+        NodeRegistration backbone;
+        backbone.id = *it;
+        backbone.type = RegisteredNodeType::Backbone;
+        backbone.object = NodeObjectType::Uav;
+        backbone.virtualBackbone = true;
+        backboneRegistrations.append(backbone);
     }
-    ok &= expect(actualCoreBackbones == expectedCoreBackbones,
-                 "CORE virtual backbone IDs must be exactly 1, 3-11 and 13-22");
+    const NodeRegistry backboneRegistry(backboneRegistrations);
+    ok &= expect(backboneRegistry.virtualBackboneIds()
+                     == expectedCoreBackbones,
+                 "CORE virtual backbone IDs must come from NodeRegistry");
 
     MonitorNodeLinkStatus channelStatus;
     channelStatus.m_LinkLLSpeed = 2;
@@ -126,17 +129,6 @@ int main(int argc, char* argv[])
                      && decodeRouteWorkMode(0x85) == 3
                      && decodeRouteWorkMode(0xC5) == 0,
                  "route high bits 0,1,2,3 must normalize to internal channels 1,2,3,0");
-
-    const MonitorChannelTraffic microwaveTraffic = monitorChannelTrafficByWorkMode(
-        2, 100, 200, 300, 400, 500, 600);
-    const MonitorChannelTraffic laserTraffic = monitorChannelTrafficByWorkMode(
-        1, 100, 200, 300, 400, 500, 600);
-    const MonitorChannelTraffic radioTraffic = monitorChannelTrafficByWorkMode(
-        3, 100, 200, 300, 400, 500, 600);
-    ok &= expect(microwaveTraffic.sendBytes == 300 && microwaveTraffic.recvBytes == 400
-                     && laserTraffic.sendBytes == 100 && laserTraffic.recvBytes == 200
-                     && radioTraffic.sendBytes == 500 && radioTraffic.recvBytes == 600,
-                 "working route channel traffic must select only that channel's send and receive counters");
 
     const unsigned char routeNodes[10] = {3, 7, 13, 0, 0, 0, 0, 0, 0, 0};
     const unsigned char routeModes[10] = {1, 2, 3, 0, 0, 0, 0, 0, 0, 0};
@@ -174,7 +166,9 @@ int main(int argc, char* argv[])
                      && virtualBackbone.getNodeCoord().hasCoreCanvasPosition(),
                  "CORE backbone position updates must not refresh report liveness");
 
-    AccessNodeRegistry registry(testMacMap());
+    const NodeRegistry nodeRegistry(testRegistrations());
+    UnknownNodeRegistry unknownRegistry;
+    AccessNodeRegistry registry(&nodeRegistry, &unknownRegistry);
 
     unsigned char macs[MAX_ACCESS_NODE_NUM][ACCESS_NODE_MAC_LEN] = {};
     const unsigned char node41[ACCESS_NODE_MAC_LEN] = {0x02, 0x41, 0xa7, 0x1c, 0x93, 0x5e};
@@ -183,29 +177,24 @@ int main(int argc, char* argv[])
     std::memcpy(macs[0], node41, ACCESS_NODE_MAC_LEN);
     std::memcpy(macs[1], unknown, ACCESS_NODE_MAC_LEN);
 
-    const QtMessageHandler previousTopologyHandler =
-        qInstallMessageHandler(captureCoreLocationMessage);
     AccessNodeResolution first = registry.updateBackbone(7, 2, macs);
-    qInstallMessageHandler(previousTopologyHandler);
-    ok &= expect(first.activeNodeIds == QSet<int>({41}),
-                 "known MAC must resolve to node 41");
-    ok &= expect(first.backboneToAccessNodeIds.value(7) == QSet<int>({41}),
-                 "resolution must preserve backbone-to-access-node relationships for drawing");
+    const int unknownRuntimeId =
+        unknownRegistry.accessIdentity("02:7F:00:01:02:03").runtimeNodeId;
+    ok &= expect(first.activeNodeIds
+                     == QSet<int>({41, unknownRuntimeId}),
+                 "registered and unknown MACs must both produce display nodes");
+    ok &= expect(first.activeRegisteredNodeIds == QSet<int>({41}),
+                 "only registered access nodes may be queried from CORE");
+    ok &= expect(first.backboneToAccessNodeIds.value(7)
+                     == QSet<int>({41, unknownRuntimeId}),
+                 "resolution must preserve all backbone-to-access relationships");
     const QMap<MonitorNodeLink, bool> firstAccessLinks =
         buildAccessNodeLinks(first.backboneToAccessNodeIds);
     ok &= expect(firstAccessLinks.contains(MonitorNodeLink(7, 41))
-                     && firstAccessLinks.size() == 1,
+                     && firstAccessLinks.contains(
+                         MonitorNodeLink(7, unknownRuntimeId))
+                     && firstAccessLinks.size() == 2,
                  "backbone relationships must create independent drawable access links");
-    ok &= expect(first.unknownMacs.size() == 1,
-                 "unknown MAC must be reported without becoming active");
-    const QString topologyMessages = capturedInfoMessages.join('\n');
-    ok &= expect(topologyMessages.contains("骨干节点号=7") &&
-                 topologyMessages.contains("接入数量=2") &&
-                 topologyMessages.contains("接入MAC[0]=02:41:A7:1C:93:5E") &&
-                 topologyMessages.contains("接入MAC[1]=02:7F:00:01:02:03"),
-                 "each backbone report must log access count and every received MAC");
-    ok &= expect(topologyMessages.contains("MAC映射: 02:41:A7:1C:93:5E -> 节点号=41"),
-                 "a configured access MAC must log its resolved node id");
 
     const QPointF scaled = mapCoreCanvasToViewport(
         QPointF(423.0, 121.0), QSizeF(1920.0, 1080.0));
@@ -222,7 +211,7 @@ int main(int argc, char* argv[])
     const MapOverlayTextStyle nodeIdStyle = mapNodeIdTextStyle(true);
     ok &= expect(nodeIdStyle.textColor == QColor(Qt::black)
                      && nodeIdStyle.outlineColor == QColor(Qt::white)
-                     && nodeIdStyle.pixelSize == 14
+                     && nodeIdStyle.pixelSize == 16
                      && nodeIdStyle.bold
                      && nodeIdStyle.outlineWidth == 1,
                  "map node identifiers must use bold black text with a white outline");
@@ -252,7 +241,8 @@ int main(int argc, char* argv[])
     std::memset(macs, 0, sizeof(macs));
     std::memcpy(macs[0], node42, ACCESS_NODE_MAC_LEN);
     AccessNodeResolution secondBackbone = registry.updateBackbone(8, 1, macs);
-    ok &= expect(secondBackbone.activeNodeIds == QSet<int>({41, 42}),
+    ok &= expect(secondBackbone.activeNodeIds
+                     == QSet<int>({41, 42, unknownRuntimeId}),
                  "active access nodes must be the union of all backbone reports");
 
     AccessNodeResolution replacement = registry.updateBackbone(7, 0, macs);
@@ -294,10 +284,7 @@ int main(int argc, char* argv[])
     ok &= expect(fake->queryCount == 0,
                  "worker must not query CORE when no access nodes are active");
 
-    capturedInfoMessages.clear();
-    const QtMessageHandler previousHandler = qInstallMessageHandler(captureCoreLocationMessage);
     worker.setActiveNodeIdsAndPoll(QSet<int>({41, 42}));
-    qInstallMessageHandler(previousHandler);
     ok &= expect(fake->queryCount == 1 && fake->lastRequestedNodeIds == QSet<int>({41, 42}),
                  "updating the active-node set must immediately query exactly that set");
     ok &= expect(received.size() == 1 && received.first().nodeId == 41,
@@ -306,15 +293,6 @@ int main(int argc, char* argv[])
                      && received.first().canvasY == 121.0
                      && received.first().canvasZ == 3.0,
                  "worker must preserve CORE canvas coordinates");
-    ok &= expect(capturedCoreLocationMessage.contains("节点号=41") &&
-                 capturedCoreLocationMessage.contains("X=423.000") &&
-                 capturedCoreLocationMessage.contains("Y=121.000") &&
-                 capturedCoreLocationMessage.contains("Z=3.000"),
-                 "successful CORE locations must log node id and canvas coordinates");
-    ok &= expect(capturedInfoMessages.join('\n').contains("CORE gRPC位置查询完成") &&
-                 capturedInfoMessages.join('\n').contains("返回数量=1"),
-                 "each successful gRPC query must log requested nodes and returned count");
-
     fake->succeed = false;
     worker.pollNow();
     ok &= expect(failure == "fake query failed",

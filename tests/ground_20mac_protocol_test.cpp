@@ -29,6 +29,16 @@ int main()
                  "ground parser must reject a short new backbone payload");
     ok &= expect(isCompleteGuganPayload(GUGAN_UP_FRAME_SIZE),
                  "ground parser must accept a complete new backbone payload");
+    ok &= expect(isGuganProtocolNodeId(1)
+                     && isGuganProtocolNodeId(32)
+                     && !isGuganProtocolNodeId(0)
+                     && !isGuganProtocolNodeId(33)
+                     && !isGuganProtocolNodeId(255),
+                 "only ids 1 through 32 may index fixed backbone arrays");
+    ok &= expect(guganProtocolNodeIndex(1) == 0
+                     && guganProtocolNodeIndex(32) == 31
+                     && guganProtocolNodeIndex(33) == -1,
+                 "fixed backbone array index conversion must be bounds checked");
 
     GUGAN_UP_FRAME frame;
     std::memset(&frame, 0, sizeof(frame));
@@ -43,29 +53,10 @@ int main()
     ok &= expect(net.m_AccessNodeMac[19][5] == 0xa5,
                  "ground parser must retain the twentieth MAC address");
 
-    ok &= expect(!MonitorNodeInfo::isAccessNodeId(40) &&
-                 MonitorNodeInfo::isAccessNodeId(41) &&
-                 MonitorNodeInfo::isAccessNodeId(60) &&
-                 !MonitorNodeInfo::isAccessNodeId(61),
-                 "only node ids 41 through 60 must be classified as access nodes");
-    ok &= expect(MonitorNodeInfo::getNodeTypeFromLocationId(33) == 0 &&
-                 MonitorNodeInfo::getNodeTypeFromLocationId(40) == 2 &&
-                 MonitorNodeInfo::getNodeTypeFromLocationId(41) == 3 &&
-                 MonitorNodeInfo::getNodeTypeFromLocationId(60) == 3,
-                 "location packets for nodes 41 through 60 must create access nodes");
-    ok &= expect(MonitorNodeInfo::getIconTypeFromId(41) == 5 &&
-                 MonitorNodeInfo::getIconTypeFromId(45) == 5,
-                 "nodes 41 through 45 must use jjj.png");
-    ok &= expect(MonitorNodeInfo::getIconTypeFromId(46) == 6 &&
-                 MonitorNodeInfo::getIconTypeFromId(50) == 6,
-                 "nodes 46 through 50 must use qzj.png");
-    ok &= expect(MonitorNodeInfo::getIconTypeFromId(51) == 4 &&
-                 MonitorNodeInfo::getIconTypeFromId(55) == 4,
-                 "nodes 51 through 55 must use hm.png");
-    ok &= expect(MonitorNodeInfo::getIconTypeFromId(56) == 10 &&
-                 MonitorNodeInfo::getIconTypeFromId(60) == 10,
-                 "nodes 56 through 60 must use yjj.png");
-
+    ok &= expect(MonitorNodeInfo::getNodeTypeFromLocationId(32) == 1 &&
+                 MonitorNodeInfo::getNodeTypeFromLocationId(33) == 0 &&
+                 MonitorNodeInfo::getNodeTypeFromLocationId(41) == 2,
+                 "legacy location packets must no longer infer access type from id");
     if (ok)
     {
         std::cout << "PASS: ground 20-MAC protocol tests" << std::endl;

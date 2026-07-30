@@ -81,7 +81,7 @@ void drawOutlinedText(QPainter* painter,
 }
 
 FlightNodeIconItem::FlightNodeIconItem(QGraphicsItem *parent)
-    : QObject(), QGraphicsItem(parent), m_nNodeId(-1), m_nNodeIcon(0), m_nNodeStatus(0), m_nItemSize(40), m_nComputePower(0), m_bHighLight(false)
+    : QObject(), QGraphicsItem(parent), m_nNodeId(-1), m_nNodeIcon(0), m_nNodeStatus(0), m_nItemSize(40), m_nComputePower(0), m_bAccessNode(false), m_bHighLight(false)
 {
     setFlag(QGraphicsItem::ItemIgnoresTransformations);//设置Item忽略矩阵以随着缩放保证大小不变
     setFlag(QGraphicsItem::ItemIsSelectable, false);//设置Item不可选中
@@ -102,8 +102,9 @@ void FlightNodeIconItem::setNodeInfo(MonitorNodeInfo info)
     //编号
     m_nNodeId = info.getNodeNum();
 
-    //节点编号到图标类型统一由节点模型维护，确保41～60使用约定图标。
-    m_nNodeIcon = MonitorNodeInfo::getIconTypeFromId(m_nNodeId);
+    // 图标与名称已在节点接收线程中按 NodeRegistry/unknown 规则确定。
+    m_bAccessNode = info.getNodeType() == 3;
+    m_nNodeIcon = info.getIconType();
 
     //名称
     m_strNodeName = info.getNodeName();
@@ -138,12 +139,9 @@ void FlightNodeIconItem::paint(QPainter *painter, const QStyleOptionGraphicsItem
     Q_UNUSED(option);
     Q_UNUSED(widget);
 
-    const bool isAccessNode = MonitorNodeInfo::isAccessNodeId(m_nNodeId);
-    //普通节点沿用原显示规则；接入节点失联后保留最后位置并降低透明度。
-    if(m_nNodeStatus != 1 && !isAccessNode)
-        return;
+    //所有离线节点都停止绘制；接入链路刷新会在同一周期同步隐藏。
     if(m_nNodeStatus != 1)
-        painter->setOpacity(0.45);
+        return;
 
     //绘制名称
     QString strNodeName = m_strNodeName;
@@ -196,10 +194,6 @@ void FlightNodeIconItem::paint(QPainter *painter, const QStyleOptionGraphicsItem
     PixmapColorManagement* pixMng = PixmapColorManagement::ins();
     //绘制主图标
     int nIconType = m_nNodeIcon;
-#ifdef USE_WEBENGINE
-    if(ExeConfigManagement::instance()->isMapMode() && !isAccessNode)
-        nIconType = 9;  // 百度地图模式下使用UAV图标
-#endif
     painter->drawPixmap(QRect(-m_nItemSize, -m_nItemSize / 2, 2 * m_nItemSize, m_nItemSize), pixMng->getNodeIcon(nIconType, m_bHighLight));
 
     if(m_nNodeIcon == 0)

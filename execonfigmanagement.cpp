@@ -58,26 +58,8 @@ void ExeConfigManagement::setDefaults()
     m_lossMatrixConfig.pollIntervalMs = 1000;
 
     m_coreLocationConfig = CoreLocationConfig();
-    m_coreLocationConfig.accessNodeMacMap.insert("02:41:A7:1C:93:5E", 41);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:42:6D:B8:20:F1", 42);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:43:C4:72:0A:9B", 43);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:44:18:E5:67:3C", 44);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:45:9A:34:DE:71", 45);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:46:53:C1:8F:24", 46);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:47:BE:06:49:D2", 47);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:48:27:DA:B5:60", 48);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:49:F0:3B:84:16", 49);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:50:65:AC:29:E7", 50);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:51:0D:F6:73:98", 51);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:52:B9:41:CE:35", 52);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:53:76:1F:A8:4D", 53);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:54:E3:92:5A:C0", 54);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:55:3C:D7:14:86", 55);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:56:81:2E:F9:43", 56);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:57:4A:B3:68:DD", 57);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:58:D5:07:C2:9A", 58);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:59:1B:EC:46:70", 59);
-    m_coreLocationConfig.accessNodeMacMap.insert("02:60:A4:59:BD:2F", 60);
+    m_nodeRegistry = NodeRegistry();
+    m_invalidNodeRegistrationCount = 0;
 }
 
 bool ExeConfigManagement::loadConfig()
@@ -140,7 +122,9 @@ bool ExeConfigManagement::loadConfig()
     qDebug() << "CoreLocation.PollIntervalMs:" << m_coreLocationConfig.pollIntervalMs;
     qDebug() << "CoreLocation.RpcTimeoutMs:" << m_coreLocationConfig.rpcTimeoutMs;
     qDebug() << "CoreLocation.OfflineTimeoutMs:" << m_coreLocationConfig.offlineTimeoutMs;
-    qDebug() << "CoreLocation.AccessNodeMacMap size:" << m_coreLocationConfig.accessNodeMacMap.size();
+    qDebug() << "NodeRegistry.BackboneCount:" << m_nodeRegistry.backboneCount();
+    qDebug() << "NodeRegistry.AccessCount:" << m_nodeRegistry.accessCount();
+    qDebug() << "NodeRegistry.InvalidCount:" << m_invalidNodeRegistrationCount;
     qDebug() << "================================";
 
     return true;
@@ -151,6 +135,16 @@ void ExeConfigManagement::parseConfig(const QJsonDocument& doc)
     if (!doc.isObject()) return;
 
     QJsonObject obj = doc.object();
+
+    const NodeRegistryParseResult registryResult =
+        parseNodeRegistryConfig(obj.value(QStringLiteral("NodeRegistry")));
+    m_nodeRegistry = registryResult.registry;
+    m_invalidNodeRegistrationCount = registryResult.invalidCount;
+    for(QStringList::const_iterator it = registryResult.errors.constBegin();
+        it != registryResult.errors.constEnd(); ++it)
+    {
+        qWarning().noquote() << *it;
+    }
 
     if (obj.contains("LogoType"))
         m_logoType = obj["LogoType"].toString();
@@ -240,40 +234,12 @@ void ExeConfigManagement::parseConfig(const QJsonDocument& doc)
             m_coreLocationConfig.rpcTimeoutMs = coreLocation["RpcTimeoutMs"].toInt();
         if(coreLocation.contains("OfflineTimeoutMs"))
             m_coreLocationConfig.offlineTimeoutMs = coreLocation["OfflineTimeoutMs"].toInt();
-        if(coreLocation.contains("AccessNodeMacMap") && coreLocation["AccessNodeMacMap"].isArray())
-        {
-            QMap<QByteArray, int> parsed;
-            QSet<int> nodeIds;
-            bool mappingsValid = true;
-            const QJsonArray mappings = coreLocation["AccessNodeMacMap"].toArray();
-            for(QJsonArray::const_iterator it = mappings.constBegin(); it != mappings.constEnd(); ++it)
-            {
-                const QJsonObject mapping = it->toObject();
-                const QByteArray mac = mapping["Mac"].toString().trimmed().toUpper().toLatin1();
-                const int nodeId = mapping["NodeId"].toInt();
-                if(nodeId < 41 || nodeId > 60 ||
-                   parsed.contains(mac) || nodeIds.contains(nodeId))
-                {
-                    qWarning() << "Invalid CORE access-node MAC mapping:" << mac << nodeId;
-                    mappingsValid = false;
-                    continue;
-                }
-                parsed.insert(mac, nodeId);
-                nodeIds.insert(nodeId);
-            }
-            if(mappingsValid && parsed.size() == 20)
-                m_coreLocationConfig.accessNodeMacMap = parsed;
-            else
-                m_coreLocationConfig.enabled = false;
-        }
-
         if(m_coreLocationConfig.enabled &&
            (m_coreLocationConfig.grpcAddress.isEmpty() ||
             m_coreLocationConfig.dllPath.isEmpty() ||
             m_coreLocationConfig.pollIntervalMs <= 0 ||
             m_coreLocationConfig.rpcTimeoutMs <= 0 ||
-            m_coreLocationConfig.offlineTimeoutMs <= 0 ||
-            m_coreLocationConfig.accessNodeMacMap.size() != 20))
+            m_coreLocationConfig.offlineTimeoutMs <= 0))
         {
             qWarning() << "CORE location configuration is invalid; feature disabled";
             m_coreLocationConfig.enabled = false;
@@ -339,6 +305,11 @@ ExeConfigManagement::LossMatrixConfig ExeConfigManagement::getLossMatrixConfig()
 ExeConfigManagement::CoreLocationConfig ExeConfigManagement::getCoreLocationConfig() const
 {
     return m_coreLocationConfig;
+}
+
+const NodeRegistry& ExeConfigManagement::getNodeRegistry() const
+{
+    return m_nodeRegistry;
 }
 
 void ExeConfigManagement::setTopoShowMode(int mode)

@@ -61,7 +61,7 @@ void ViewLinkKey::paintEvent(QPaintEvent *event)
     pen.setColor(tt);
     paint.setPen(pen);
     paint.setFont(ft);
-    paint.drawText(QRect(50, 20, 100, 20), Qt::AlignCenter | Qt::TextWordWrap, "激光");
-    paint.drawText(QRect(50, 50, 100, 20), Qt::AlignCenter | Qt::TextWordWrap, "电台");
+    paint.drawText(QRect(50, 20, 100, 20), Qt::AlignCenter | Qt::TextWordWrap, "信道1");
+    paint.drawText(QRect(50, 50, 100, 20), Qt::AlignCenter | Qt::TextWordWrap, "信道2");
     paint.drawText(QRect(50, 80, 100, 20), Qt::AlignCenter | Qt::TextWordWrap, "混合");
 }

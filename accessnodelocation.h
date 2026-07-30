@@ -13,35 +13,71 @@
 #include <QtGlobal>
 
 #include "monitornodeinfo.h"
+#include "noderegistry.h"
+#include "unknownnoderegistry.h"
 
 class QTimer;
+
+struct ResolvedAccessNode
+{
+    int nodeId = 0;
+    QByteArray mac;
+    bool registeredNode = false;
+    QString displayName;
+    int iconType = 3;
+};
 
 struct AccessNodeResolution
 {
     QSet<int> activeNodeIds;
+    QSet<int> activeRegisteredNodeIds;
     QMap<int, QSet<int>> backboneToAccessNodeIds;
-    QVector<QByteArray> unknownMacs;
+    QVector<ResolvedAccessNode> resolvedNodes;
+};
+
+enum class AccessNodeLocationAction
+{
+    Ignore,
+    Create,
+    Update,
+    Conflict
 };
 
 class AccessNodeRegistry
 {
 public:
-    explicit AccessNodeRegistry(const QMap<QByteArray, int>& macToNodeId = QMap<QByteArray, int>());
+    explicit AccessNodeRegistry(
+        const NodeRegistry* nodeRegistry = nullptr,
+        UnknownNodeRegistry* unknownNodeRegistry = nullptr);
 
-    void setMacToNodeId(const QMap<QByteArray, int>& macToNodeId);
     AccessNodeResolution updateBackbone(
         int backboneNodeId,
         unsigned char accessNodeCount,
         const unsigned char mac[MAX_ACCESS_NODE_NUM][ACCESS_NODE_MAC_LEN]);
     AccessNodeResolution removeBackbone(int backboneNodeId);
     QSet<int> activeNodeIds() const;
+    bool isRegisteredAccessNodeId(int nodeId) const;
 
     static QByteArray formatMac(const unsigned char mac[ACCESS_NODE_MAC_LEN]);
+    static bool isValidNodeId(int nodeId)
+    {
+        return nodeId >= 1 && nodeId <= 255;
+    }
 
 private:
-    QMap<QByteArray, int> m_macToNodeId;
+    AccessNodeResolution currentResolution() const;
+
+    const NodeRegistry* m_nodeRegistry;
+    UnknownNodeRegistry m_ownedUnknownNodeRegistry;
+    UnknownNodeRegistry* m_unknownNodeRegistry;
     QMap<int, QSet<int>> m_backboneToAccessNodeIds;
+    QMap<int, ResolvedAccessNode> m_resolvedNodeById;
 };
+
+AccessNodeLocationAction resolveAccessNodeLocationAction(
+    const QSet<int>& activeAccessNodeIds,
+    int nodeId,
+    int existingNodeType);
 
 bool isAccessNodeLocationExpired(qint64 lastSuccessfulUpdateMs,
                                  qint64 nowMs,

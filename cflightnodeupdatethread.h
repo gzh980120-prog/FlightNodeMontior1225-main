@@ -25,13 +25,18 @@ public slots:
     void applyAccessNodeLocations(const QVector<CoreNodeLocation>& locations);
 private:
     void publishCoreLocationNodeIds();
+    void applyBackboneDisplayMetadata(int nodeId, MonitorNodeInfo* info);
+    void applyAccessResolution(const AccessNodeResolution& resolution);
     void _updateFlightNode_Topo(QByteArray arr);//处理来自UDP的拓扑数据
     void _updateFlightNode_UDPCoord(QByteArray arr);//处理来自UDP的坐标信息
 
+    const NodeRegistry* m_nodeRegistry;
+    UnknownNodeRegistry m_unknownNodeRegistry;
     AccessNodeRegistry m_accessNodeRegistry;
     QSet<int> m_activeAccessNodeIds;
+    QSet<int> m_activeRegisteredAccessNodeIds;
     QSet<int> m_activeCoreBackboneNodeIds;
-    QSet<QByteArray> m_reportedUnknownMacs;
+    QSet<int> m_reportedAccessNodeIdConflicts;
     int m_accessNodeOfflineTimeoutMs;
 };
 

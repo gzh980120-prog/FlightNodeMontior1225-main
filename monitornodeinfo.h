@@ -27,6 +27,16 @@
 #define GUGAN_UP_FRAME_SIZE \
     (GUGAN_UP_FRAME_BASE_SIZE + 1 + MAX_ACCESS_NODE_NUM * ACCESS_NODE_MAC_LEN)
 
+inline bool isGuganProtocolNodeId(int nodeId)
+{
+    return nodeId >= 1 && nodeId <= MAX_GUGAN_NUM;
+}
+
+inline int guganProtocolNodeIndex(int nodeId)
+{
+    return isGuganProtocolNodeId(nodeId) ? nodeId - 1 : -1;
+}
+
 #pragma pack(push, 1)
 
 //地面网络监控告警事件
@@ -718,7 +728,7 @@ struct MonitorNodeCoord
     double m_dHead;//航向角
     double m_dPitch;//俯仰
     double m_dRoll;//横滚
-    bool m_bCoreCanvasPosition;//41～60号接入节点是否使用CORE画布坐标
+    bool m_bCoreCanvasPosition;//节点是否使用CORE画布坐标
 };
 
 //监控节点设备信息结构体
@@ -787,16 +797,20 @@ struct MonitorNodeNet
 class MonitorNodeInfo
 {
 public:
-    MonitorNodeInfo():  m_nNodeId(-1), m_nNodeType(-1), m_nNodeStatus(-1) { }
+    MonitorNodeInfo()
+        : m_nNodeId(-1),
+          m_nNodeType(-1),
+          m_nNodeStatus(-1),
+          m_nIconType(7),
+          m_bRegisteredNode(false)
+    {
+    }
     ~MonitorNodeInfo() { }
 
     //节点内部ID对应的平台编识号
     static int getUIdFromId(int);
     static QString getNameFromId(int);
-    static bool isAccessNodeId(int id);
-    static bool isCoreVirtualBackboneId(int id);
     static int getNodeTypeFromLocationId(int id);
-    static int getIconTypeFromId(int id);
 
     //获取基本信息
     inline int getNodeNum() const { return m_nNodeId; }
@@ -837,7 +851,14 @@ public:
         return QString();
     }
     inline QDateTime getNodeLastTime() const { return m_timeUpdateTime; }
-    inline QString getNodeName() const { return getNameFromId(m_nNodeId); }
+    inline QString getNodeName() const
+    {
+        return m_strDisplayName.isEmpty()
+            ? getNameFromId(m_nNodeId)
+            : m_strDisplayName;
+    }
+    inline int getIconType() const { return m_nIconType; }
+    inline bool isRegisteredNode() const { return m_bRegisteredNode; }
     inline MonitorNodeDevice getNodeDecive() const{ return m_stuDevice; }
     inline MonitorNodeCoord getNodeCoord() const { return m_stuCoord; }
     inline MonitorNodeNet getNodeNet() const { return m_stuNet; }
@@ -850,6 +871,15 @@ public:
     inline void setNodeNum(int n) { m_nNodeId = n; }
     inline void setNodeType(int n) { m_nNodeType = n; }
     inline void setNodeStatus(int n) { m_nNodeStatus = n; }
+    inline void refreshAlive() { _updateTimeReflash(); }
+    inline void setDisplayMetadata(const QString& displayName,
+                                   int iconType,
+                                   bool registeredNode)
+    {
+        m_strDisplayName = displayName;
+        m_nIconType = iconType;
+        m_bRegisteredNode = registeredNode;
+    }
     void setNodeDecive(MonitorNodeDevice stuDev);
     void setNodeCoord(MonitorNodeCoord stuCoord);
     void setNodeCoordWithoutAliveRefresh(MonitorNodeCoord stuCoord);
@@ -863,6 +893,9 @@ private:
     int m_nNodeId;//节点编号
     int m_nNodeType;//节点类型(-1为无效节点,0为地面指挥,1为骨干节点,2为增强节点,3为接入节点)
     int m_nNodeStatus;//节点状态(-1为未知节点,0为初始化,1为运行,2为失联)
+    QString m_strDisplayName;//注册配置或未注册身份表生成的显示名称
+    int m_nIconType;//节点对象对应的图标类型
+    bool m_bRegisteredNode;//是否来自有效的NodeRegistry注册项
 
     QDateTime m_timeUpdateTime;//上次节点更新时间
 

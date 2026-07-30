@@ -13,6 +13,11 @@ INCLUDEPATH += $$PWD/..
 SOURCES += \
     $$PWD/access_node_location_logic_test.cpp \
     $$PWD/../accessnodelocation.cpp \
-    $$PWD/../MonitorNodeInfo.cpp
+    $$PWD/../MonitorNodeInfo.cpp \
+    $$PWD/../noderegistry.cpp \
+    $$PWD/../unknownnoderegistry.cpp
 
-HEADERS += $$PWD/../accessnodelocation.h
+HEADERS += \
+    $$PWD/../accessnodelocation.h \
+    $$PWD/../noderegistry.h \
+    $$PWD/../unknownnoderegistry.h

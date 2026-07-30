@@ -4,7 +4,8 @@
 #include <QObject>
 #include <QString>
 #include <QByteArray>
-#include <QMap>
+
+#include "noderegistry.h"
 
 class ExeConfigManagement : public QObject
 {
@@ -43,7 +44,6 @@ public:
         int pollIntervalMs = 100;
         int rpcTimeoutMs = 300;
         int offlineTimeoutMs = 8000;
-        QMap<QByteArray, int> accessNodeMacMap;
     };
 
     static ExeConfigManagement* instance();
@@ -63,6 +63,7 @@ public:
     MapBackgroundConfig getMapBackgroundConfig() const;
     LossMatrixConfig getLossMatrixConfig() const;
     CoreLocationConfig getCoreLocationConfig() const;
+    const NodeRegistry& getNodeRegistry() const;
 
     void setTopoShowMode(int mode);
     void setLayoutShowMode(int mode);
@@ -90,6 +91,8 @@ private:
     MapBackgroundConfig m_mapBackgroundConfig;
     LossMatrixConfig m_lossMatrixConfig;
     CoreLocationConfig m_coreLocationConfig;
+    NodeRegistry m_nodeRegistry;
+    int m_invalidNodeRegistrationCount;
 };
 
 #endif // EXECONFIGMANAGEMENT_H
